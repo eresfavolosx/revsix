@@ -1,6 +1,6 @@
 # Exhaust recording credits
 
-The four tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
+The seven tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
 
 | Profile | Reference and uploader | Limits |
 | --- | --- | --- |
@@ -8,14 +8,25 @@ The four tracks are exhaust demonstrations identified by their uploaders. Exact 
 | Porsche Turbo S | [Culture Of Car Knowledge, 991.2](https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_y_PD2crK09Y).opus) | Aftermarket Fi exhaust |
 | Nissan GT-R R32 | [GALAXY GOLD FILMS, R32 V・SPEC](https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_with_HKS_exhaust_-_engine_and_exhaust_sound_(YouTube_3mz7fase9pk).opus) | HKS Super Drager muffler, preview from 12.55 s |
 | Shelby GT500 | [LUNI Classic Cars, 2012 GT500](https://commons.wikimedia.org/wiki/File:Shelby_GT500_(2012)_-_engine_and_exhaust_sound_(YouTube_Zc3gxBIXnXU).opus) | Exhaust demonstration, preview from 18.68 s |
+| Lexus LFA | [Altair78, auto show](https://commons.wikimedia.org/wiki/File:Lexus_LFA_revving_1LR-GUE_(2009).ogg) | Free revs, preview from 3.49 s, some overload |
+| Ferrari FF | [FiExhaust, V12 Stage 2](https://commons.wikimedia.org/wiki/File:Ferrari_FF_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_JCUfDy9vdmc).opus) | Modified exhaust, preview from 14.1 s |
+| Lexus LFA launch | [Edvvc, Goodwood 2010](https://commons.wikimedia.org/wiki/File:Lexus_LF-A.ogg) | Moving source, crowd and microphone distance affect sound |
 
-The recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as listed on Wikimedia Commons. Some uploads await independent license review. Keep these links and credits with redistributed audio. The MIT license covers code only.
+Both Lexus recordings and their adaptations are distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The remaining recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as listed on Wikimedia Commons. Some uploads await independent license review. Keep these links and credits with redistributed audio. The MIT license covers code only.
 
 ## Playback
 
 Play recording preserves source timing. The excerpts are trimmed, converted to mono, high-pass filtered, adjusted for level and faded. The bank is encoded at 44.1 kHz and 160 kbps MP3. Re-encoding cannot restore detail lost in the source.
 
-Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
+Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 57 cuts come from seven demonstrations. Some cuts overlap. Most cars have one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
+
+## Audio 15
+
+For a new car, aim for 8–12 usable passages with consistent microphone position and gain. Capture startup and warm idle, steady RPM steps, light and heavy acceleration, closed-throttle returns, upshifts and downshifts. Repeat the loaded and lift passes. A single file can contain multiple passages. Record synchronized RPM and throttle when available.
+
+Run `python3 orders.py launch.ogg 1.8 0.6 10 293 382 469` to estimate a four-stroke firing contour from equally spaced frequency hints. The tracker fits a smooth ridge using the recorded fundamental and second harmonic. Check the results by ear and against telemetry. Incorrect harmonic choices or Doppler shift can bias RPM. The builder uses this fit on the two new profiles before phase refinement. No missing audio is generated.
+
+The LFA blends two recordings. Goodwood supplies two acceleration sweeps and the auto show provides free revs and overrun. LFA high RPM uses upward pitch shifting beyond the usable launch. The FF uses two rising passages and one falling passage, with a short low-rev cut standing in for idle. Neither car has isolated crackle microphones. Accents are extracted from the actual releases and shifts and may include other noise.
 
 ## Audio 14
 
@@ -58,7 +69,7 @@ GPS drive estimates load from speed differences across accepted fixes and holds 
 
 ## Rebuild
 
-Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus`. The script lists all cut times and generates sounds.js.
+Install FFmpeg, Python, NumPy and SciPy. Download the seven files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus lfa.ogg ff.opus launch.ogg`. The script lists all cut times and generates sounds.js.
 
 ## Historical measurements for Audio 7
 

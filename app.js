@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=14'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=15'
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -222,7 +222,7 @@ function select(i){
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
-  $('count').textContent='0'+(order.indexOf(i)+1)+' / 04'
+  $('count').textContent='0'+(order.indexOf(i)+1)+' / 0'+profiles.length
   models.forEach((b,pos)=>{
     const j=order[pos]
     b.setAttribute('aria-pressed',i===j)
@@ -240,8 +240,8 @@ function select(i){
   scale()
   render()
 }
-const short=['GTS Fi','Turbo S','R32 HKS','GT500']
-function picture(i){i=[1,0,4,7][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF']
+function picture(i){if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
 order.forEach(i=>{
   const profile=profiles[i]
   const btn=document.createElement('button')

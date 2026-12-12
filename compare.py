@@ -13,9 +13,9 @@ if len(sys.argv)>4:
 out.mkdir(exist_ok=True,parents=True)
 root=Path(__file__).parent
 credits=(root/'SOUND.md').read_text()
-sources=re.findall(r'\[([^\]]+)\]\((https://commons.*?\.opus)\)',credits)
+sources=re.findall(r'\[([^\]]+)\]\((https://commons.*?\.(?:opus|ogg))\)',credits)
 bank=json.loads((root/'sounds.js').read_text().split('const audioBank=')[1].splitlines()[0])
-names=['911 Carrera GTS','911 Turbo S','Skyline GT-R R32','Shelby GT500']
+names=['911 Carrera GTS','911 Turbo S','Skyline GT-R R32','Shelby GT500','Lexus LFA','Ferrari FF']
 entries=[]
 def encode(path,options,**kwargs):
     return subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(path),*options],
@@ -24,10 +24,11 @@ def mp3(path,options,**kwargs):
     data=encode(path,[*options,'-b:a','224k','-f','mp3','-'],**kwargs)
     return 'data:audio/mpeg;base64,'+base64.b64encode(data).decode()
 
-for i,name in enumerate(['gts','turbo','r32','gt500']):
+for i,name in enumerate(['gts','turbo','r32','gt500','lfa','ff']):
     entry=dict(title=names[i],credit=sources[i])
     for version,folder in versions:
         audio=folder/(name+'.wav')
+        if version=="before" and i>=4 and not audio.exists():continue
         result=subprocess.run(['ffmpeg','-hide_banner','-i',str(audio),'-af','loudnorm=print_format=json','-f','null','-'],
                               check=True,stderr=subprocess.PIPE).stderr.decode()
         levels=json.loads(result[result.rfind('{'):result.rfind('}')+1])

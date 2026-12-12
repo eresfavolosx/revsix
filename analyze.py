@@ -21,10 +21,11 @@ def loop(y):
  x-=x.mean(0)
  return max((round(float(np.corrcoef(x[:-i].ravel(),x[i:].ravel())[0,1]),2),i/100) for i in range(25,151))
 out={}
-for name in ['gts','turbo','r32','gt500']:
+for name in ['gts','turbo','r32','gt500','lfa','ff']:
  out[name]={}
  for v,folder in zip(['before','exhaust'],sys.argv[1:],strict=True):
   f=Path(folder,name+'.wav')
+  if v=="before" and not f.exists() and name in ("lfa","ff"):continue
   y=read(f)
   # Reference, idle, steady cruise, redline. Raw levels before matching.
   raw=subprocess.run(['ffmpeg','-hide_banner','-i',str(f),'-af','loudnorm=print_format=json','-f','null','-'],stderr=subprocess.PIPE).stderr.decode()

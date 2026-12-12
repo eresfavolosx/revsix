@@ -52,7 +52,7 @@ class EngineSynth {
       this.cabin=+!!v[10]
       this.presence=this.bass=this.upper=0
       // The short Turbo S revs have more air noise, the R32 much less.
-      this.edge=[.71,.26,1.08,.61][model]
+      this.edge=[.71,.26,1.08,.61,.54,.32][model]
       this.shiftClip=null
       this.boost=this.limitPhase=this.match=0
       this.release=null
@@ -61,9 +61,9 @@ class EngineSynth {
       this.overrun=0
       // Delay and spacing are tuned separately for the flat sixes, RB26
       // and V8. Preserve the original playback rate of each pressure pulse.
-      this.shiftLength=[.085,.079,.147,.158][model]
-      this.interval=[.32,.39,.25,.44][model]
-      this.accent=[1,.76,.87,1.05][model]
+      this.shiftLength=[.085,.079,.147,.158,.155,.091][model]
+      this.interval=[.32,.39,.25,.44,.36,.32][model]
+      this.accent=[1,.76,.87,1.05,.68,.85][model]
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -76,7 +76,7 @@ class EngineSynth {
       // Only borrow the initial attack. The demonstrations include
       // throttle lifts and even a second rev while the pedal stays down.
       this.blip=this.revs[model]
-      this.attackEnd=[.46,.52,.37,.48][model]
+      this.attackEnd=[.46,.52,.37,.48,.52,.42][model]
       this.blipPos=0
       this.blend=0
     }

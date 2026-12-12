@@ -11,7 +11,7 @@ const rate=48000
 const data=execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar',String(rate),'-f','f32le','-'],{
   input:Buffer.from(bank.mp3,'base64'),maxBuffer:64000000})
 const pcm=new Float32Array(data.buffer,data.byteOffset,data.length/4)
-for(const [id,name] of ['gts','turbo','r32','gt500'].entries()){
+for(const [id,name] of ['gts','turbo','r32','gt500','lfa','ff'].slice(0,profiles.length).entries()){
   let seed=20261212
   Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const motor=new Synth(rate),drive=new Drive(id)

@@ -141,7 +141,9 @@ h1.long{font-size:min(4.8vw,8vh,76px)}
 @media(max-width:760px){.identity h1.long{font-size:min(9vw,5vh,41px)}}
 @media(min-width:761px){.tray{margin-top:1vh}#listen{padding:7px 15px}.studio{width:min(92%,66vh);margin:0 auto 1vh}.models button{height:clamp(32px,4.5vh,49px)}}
 
-.models,#grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.models,#grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.car.ff{background:url(ff.webp) no-repeat center/86% auto}
+@media(max-width:520px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.models button{gap:1%}}
 .models button{height:clamp(42px,6.2vh,68px);font-size:clamp(13px,1.15vw,18px)}
 .models .car{max-width:130px}
 @media(max-height:650px){.models button{height:37px}}

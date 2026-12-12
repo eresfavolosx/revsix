@@ -3,7 +3,9 @@ const profiles = [
   {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310]},
   {make:'Porsche',name:'911 Turbo S', spec:'3.8 L · Fi Exhaust', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330]},
   {make:'Nissan',name:'GT-R R32',spec:'RB26 · HKS Super Drager',limit:8000,idle:900,gears:[70,115,171,225,274]},
-  {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',limit:6250,idle:770,gears:[81,125,173,229,267,299]}
+  {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',limit:6250,idle:770,gears:[81,125,173,229,267,299]},
+  {make:'Lexus',name:'LFA',spec:'4.8 L · V10',limit:9000,idle:900,gears:[83,127,176,226,277,325]},
+  {make:'Ferrari',name:'FF',spec:'6.3 L · V12 · Fi Exhaust',limit:8250,idle:925,gears:[76,119,164,212,258,305,335]}
 ]
 class Drive {
   constructor(model=0) {
@@ -26,8 +28,8 @@ class Drive {
   // Torsional compliance, in equivalent crank RPM. Solve the damped spring
   // analytically so that a slow display frame cannot inject energy.
   compliance(dt,torque,shift){
-    const w=2*Math.PI*[6.4,6.9,4.7,4.1][this.model]
-    const damping=[.61,.64,.49,.46][this.model]
+    const w=2*Math.PI*[6.4,6.9,4.7,4.1,5.4,6.7][this.model]
+    const damping=[.61,.64,.49,.46,.54,.62][this.model]
     const decay=w*damping, wd=w*Math.sqrt(1-damping*damping)
     const c=Math.cos(wd*dt), s=Math.sin(wd*dt)/wd, e=Math.exp(-decay*dt)
     const x=this.twist

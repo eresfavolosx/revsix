@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         assert urlsplit(page.url).hostname in ('localhost','127.0.0.1')
         folder=Path(sys.argv[3])
         folder.mkdir(exist_ok=True)
-        for name in ('gts','turbo','r32','gt500'):
+        for name in ('gts','turbo','r32','gt500','lfa','ff'):
             data=(Path(sys.argv[2])/(name+'.wav')).read_bytes()
             result=page.evaluate("""async bytes=>{
               const c=new OfflineAudioContext(2,48000*38,48000)

@@ -195,7 +195,7 @@ test('all loop splices crossfade into a different valid start',()=>{
 test('Race is louder than Sport without changing idle gain or clipping',()=>{
  const random=Math.random
  try{
-  for(let id=0;id<4;id++){
+  for(let id=0;id<profiles.length;id++){
    const render=level=>{
     Math.random=()=>.42
     const m=new EngineSynth(48000)
@@ -261,7 +261,7 @@ test('manual downshift rev-matches before a single recorded tail, Off stays clea
   }
 })
 test('Auto settles at cruise, kicks down under load and avoids hunting on noisy fixes',()=>{
-  for(let id=0;id<4;id++){
+  for(let id=0;id<profiles.length;id++){
     const sim=new Drive(id)
     function hold(seconds,speed){
       for(let i=0;i<60*seconds;i++)sim.step(1/60,false,false,false,speed)
@@ -278,7 +278,7 @@ test('Auto settles at cruise, kicks down under load and avoids hunting on noisy 
   }
 })
 test('spring settles identically at different display frame rates',()=>{
-  for(let id=0;id<4;id++){
+  for(let id=0;id<profiles.length;id++){
     const trace=hz=>{
       const d=new Drive(id)
       let peak=0
@@ -528,7 +528,7 @@ test('continuous takes follow their recorded pitch at unity and exit at the boun
     // Provide the correct sample grid for both AudioContext rates.
     const data=rate===48000?pcm:Float32Array.from({length:Math.floor(pcm.length*rate/48000)},(_,i)=>pcm[Math.floor(i*48000/rate)])
     m.set({pcm:data,cars:bank.cars,limits:profiles.map(p=>p.limit)})
-    assert.deepEqual(m.runs.map(r=>r.length),[3,0,2,2])
+    assert.deepEqual(m.runs.map(r=>r.length),[3,0,2,2,2,3])
     for(const runs of m.runs)for(const run of runs){
       m.run=run
       m.runPos=m.runMix=0

@@ -1,4 +1,5 @@
-"""Build the licensed audio bank. Supply four files in SOUND.md order."""
+"""Build the licensed audio bank. Supply seven files in SOUND.md order."""
+from orders import track
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
 import numpy as np
@@ -52,28 +53,58 @@ takes=[
   (35.58,.62,[157,174,193,226],1),
   (37.45,.71,[293,305,333,350,370],1),
   (34.85,.46,[111,121,120,131,137],1)
+ ],[
+  # LFA auto-show reflections and clipped attacks are excluded from power.
+  # Goodwood starts at a virtual 20 seconds in the source timeline.
+  (.015,.305,[128,128],.5),
+  (11.65,.36,[125,132,133],1),
+  (21.72,.32,[273,307,364],1),
+  (21.95,.46,[327,411,466],1),
+  (23.22,.67,[333,369,402],1),
+  (23.90,.60,[403,446,471],1),
+  (5.85,1.45,[495,474,451,440],1),
+  (7.35,1.06,[438,433,424],1),
+  (22.77,.40,[406,369,332],1)
+ ],[
+  (58.15,.57,[92,92],1),
+  (.82,.39,[119,128,135],1),
+  (1.28,1.47,[255,296,342],.5),
+  (2.82,1.53,[692,772,872],.25),
+  (5.11,1.28,[482,500,530],.5),
+  (7.1,2.4,[554,596,642],.5),
+  (10.3,2.6,[670,714,759],.5),
+  (13.12,2.34,[764,796,826],.5),
+  (35.26,1.63,[1516,1470,1423],.25),
+  (39.45,2.47,[266,256,242],1.2),
+  (20.65,2.25,[1237,1310,1384],.25)
  ]]
 # Fraction of redline : take index. Cruise, acceleration, engine braking.
 lanes=[
  [[(0.11,0),(.21,1),(.42,3),(.62,4),(.73,6),(.88,5)],[(.11,0),(.26,2),(.44,3),(.68,6),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
  [[(.11,0),(.29,1),(.46,2),(.73,3)],[(.11,0),(.29,5),(.46,2),(.68,3),(.89,4)],[(.11,0),(.28,6),(.43,7),(.54,8),(.8,4)]],
  [[(.11,0),(.22,1),(.34,2),(.60,3),(.85,9)],[(.11,0),(.2,1),(.37,2),(.57,7),(.74,5),(.93,6)],[(.11,0),(.28,8),(.52,3),(.84,4)]],
- [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]]
+ [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]],
+ [[(.09,0),(.18,1),(.38,2),(.56,7),(.83,5)],[(.09,0),(.19,1),(.36,2),(.51,3),(.65,4),(.85,5)],[(.09,0),(.18,1),(.43,8),(.65,6),(.86,7)]],
+ [[(.12,0),(.3,1),(.49,3),(.65,4),(.81,10),(.96,6)],[(.12,0),(.29,1),(.4,2),(.51,3),(.62,4),(.74,5),(.86,6),(.98,7)],[(.12,0),(.29,1),(.52,3),(.73,9),(.9,8)]]
 ]
-previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02)]
-redline=[375,360,400,6250/15]
-blips={0:(.23,1.51),1:(.43,1.95),2:(4.66,4.44),3:(.61,2.45)}
+previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02),(3.49,7.54),(14.1,8.55)]
+redline=[375,360,400,6250/15,750,412.5]
+blips={0:(.23,1.51),1:(.43,1.95),2:(4.66,4.44),3:(.61,2.45),4:(.95,1.64)}
 # R32 and Turbo S use free-rev throttle returns as shift cues.
 upshifts=[
  [(40.41,.27),(42.43,.26),(43.97,.26)],
  [(7.59,.34),(9.97,.34),(12.76,.34)],
  [(16.90,.21),(17.54,.21),(18.31,.23)],
- [(36.09,.32),(37.30,.28),(38.25,.26)]]
+ [(36.09,.32),(37.30,.28),(38.25,.26)],
+ [(22.43,.34),(24.44,.34),(22.51,.31)],
+ [(16.58,.34),(19.69,.32),(26.91,.31)]]
 downshifts=[
  [(30.24,.26),(31.77,.28),(33.42,.25)],
  [(7.05,.24),(9.22,.25),(11.95,.26)],
  [(16.82,.25),(17.48,.27),(18.26,.28)],
- [(19.42,.29),(22.22,.31),(26.70,.3)]]
+ [(19.42,.29),(22.22,.31),(26.70,.3)],
+ [(1.23,.29),(4.55,.30),(9.14,.32)],
+ [(42.44,.32),(48.52,.32),(54.02,.28)]]
 # Continuous rising and falling orders. Values are measured in Hz at
 # equal time intervals and preserve the changing timbre of the source.
 runs=[
@@ -84,7 +115,13 @@ runs=[
  [(18.24,.08,[282,305,333,362,394]),
   (18.70,.15,[373,350,326,301,281,263,248,230,214,198,182,169,155,145,136])],
  [(35.00,.15,[122,120,136,149,157,170,187,201,232]),
-  (37.40,.15,[295,300,320,330,342,364,381,408,423])]
+  (37.40,.15,[295,300,320,330,342,364,381,408,423])],
+ [(21.80,.1,[293,315,350,382,414,439,469]),
+  (23.25,.15,[332,355,370,382,401,414,435,448,465])],
+ [(1.45,.30,[133,141,149,158,167,176,188,195,201]),
+  (7.45,.60,[280,293,305,317,327,338,348,359,369,378,387,395,403,411]),
+  (34.85,.4,[386,379,374,368,363,357,351])]
+
 ]
 rate=44100
 parts=[]
@@ -118,6 +155,7 @@ def joins(y):
 # Ignore weak or inconsistent bins, which can otherwise cause pitch jumps.
 def layer(t,d,trace,mult):
     y=clip(t,d).astype(float)
+    if i>=4:trace=track(y,rate,trace)
     xaxis=np.linspace(0,len(trace)-1,len(y))
     hz=np.interp(xaxis,np.arange(len(trace)),trace)
     angle=np.cumsum(hz)*(2*np.pi/rate)
@@ -150,7 +188,7 @@ def layer(t,d,trace,mult):
         freq=np.fft.rfftfreq(len(y),1/rate)/(anchor*redline[i])
         sidebands=np.exp(-.5*((freq-.79)/.065)**2)+np.exp(-.5*((freq-1.29)/.103)**2)
         y=np.fft.irfft(np.fft.rfft(y)*(1-.64*sidebands),n=len(y))
-    if (i==3 and t>=34) or (i==1 and t>=7) or (i==2 and t>=16) or (i==0 and t>=39):
+    if i>=4 or (i==3 and t>=34) or (i==1 and t>=7) or (i==2 and t>=16) or (i==0 and t>=39):
         # Avoid replaying a short brightness sweep on every lap. Smooth
         # broad spectral envelopes offline while preserving recorded phase.
         _,_,spec=stft(y,nperseg=2048,noverlap=1792)
@@ -179,10 +217,13 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==5
+assert len(sys.argv)==8
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
+    if i==4:
+        launch=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[7],'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
+        x=np.r_[x,np.zeros(20*rate-len(x),dtype='<f'),launch]
     raw=normalize(clip(*preview))
     raw[:960]*=np.linspace(0,1,960)
     raw[-4800:]*=np.linspace(1,0,4800)
@@ -193,7 +234,12 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     for t,step,hz in runs[i]:
         # One continuous cut with fixed gain. No pitch flattening or
         # looping here. The worklet follows the pitch trace in real time.
-        pos=append(normalize(clip(t,step*(len(hz)-1))))
+        sweep=clip(t,step*(len(hz)-1))
+        if i==4:
+            # Reduce the Goodwood pass-by level change before the loop handoff.
+            envelope=np.sqrt(np.maximum(1e-9,uniform_filter1d(sweep**2,3000)))
+            sweep*=np.clip((np.mean(envelope)/envelope)**.84,.45,2.2)
+        pos=append(normalize(sweep))
         car['runs'].append([pos,[f/redline[i] for f in hz]])
     if i==1:
         # The original hiss after three throttle releases. Isolate the air
@@ -213,6 +259,8 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         offset,length=blips[i]
         assert offset+length<=duration
         car['rev']=[start+offset,length]
+    if i==5:
+        car['rev']=append(normalize(clip(53.78,1.15)))
     cars.append(car)
     def excerpts(windows,fade=.024):
         parts=[]
@@ -232,7 +280,9 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         [(30.74,.50),(32.30,.49),(33.93,.55)],
         [(7.52,.38),(9.84,.43),(12.63,.43)],
         [(17.79,.32),(18.57,.41),(19.00,.36)],
-        [(20.19,.61),(22.77,.68),(27.33,.64)]
+        [(20.19,.61),(22.77,.68),(27.33,.64)],
+        [(22.47,.35),(24.46,.38),(10.07,.38)],
+        [(16.62,.35),(19.75,.33),(26.96,.36)]
     ][i]
     def texture(t,d):
         y=clip(t,d).astype(float)
@@ -253,4 +303,4 @@ with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
     encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY and BY-SA 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
