@@ -17,7 +17,11 @@ Play recording preserves source timing. The excerpts are trimmed, converted to m
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
 
-## Audio 10
+## Audio 11
+
+Short individual exhaust cracks accompany acceleration and upshifts. Lifts and downshifts use separate multi-pulse excerpts. All optional accents now use [Audi R8 Idling Reving Backfire.wav by Jonas_Jocys](https://freesound.org/people/Jonas_Jocys/sounds/457733/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The edits reduce low-frequency thumps, shorten the tails and retain the attack. They are shared across profiles. The GTS now emphasizes its recorded second harmonic under load. The engine recordings and parked previews retain their original credits above.
+
+## Audio 10 (historical)
 
 A held Rev uses only the attack of each demonstration. It fades into the RPM-controlled driving layers over the first half second, before the recorded lift. Play recording still includes the original release. The GT500 and Turbo S high-RPM loops use offline spectral smoothing to reduce repeated changes in brightness. The GT500 also attenuates two moving resonances near firing frequency. All changes use the same credited recordings.
 
@@ -38,7 +42,7 @@ GPS drive estimates load from speed differences across accepted fixes and holds 
 
 ## Rebuild
 
-Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order and the two linked HQ previews in Audio 10 order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus 457733.mp3 478756.mp3`. The script lists all cut times and generates sounds.js.
+Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order and the [Jonas_Jocys HQ preview](https://cdn.freesound.org/previews/457/457733_1900571-hq.mp3). Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus 457733.mp3`. The script lists all cut times and generates sounds.js.
 
 ## Historical measurements for Audio 7
 

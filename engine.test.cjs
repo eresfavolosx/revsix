@@ -457,7 +457,8 @@ test('a high-RPM upshift after lifting gets its own backfire even with the first
     assert.equal(!!first,!!level)
     render(0,1,1,80)
     if(level){
-      assert.ok(m.hits[id].includes(m.hit))
+      assert.ok(m.pulls[id].includes(m.hit))
+      assert.ok(m.hit.length<=4800)
       assert.notEqual(first,m.hit)
     }else assert.equal(m.hit,null)
   }

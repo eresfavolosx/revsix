@@ -1,4 +1,4 @@
-"""Build the licensed audio bank. Supply six files in SOUND.md order."""
+"""Build the licensed audio bank. Supply five files in SOUND.md order."""
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
 import numpy as np
@@ -148,6 +148,14 @@ def layer(t,d,trace,mult):
         ratio=(power.mean(axis=1,keepdims=True)+floor)/(power+floor)
         spec*=np.clip(ratio**.41,.42,2.3)
         y=istft(spec,nperseg=2048,noverlap=1792)[1][:len(y)]
+    # Keep the recorded second order audible above the GTS fundamental.
+    # Follow the take's anchor so the band moves with the playback rate.
+    if i==0 and anchor>.38:
+        hz=np.fft.rfftfreq(len(y),1/rate)
+        order=hz/(anchor*redline[i])
+        secondary=np.exp(-.5*((order-2)/.32)**2)
+        edge=np.clip((hz-2300)/1800,0,1)
+        y=np.fft.irfft(np.fft.rfft(y)*(1+.91*secondary+1.25*edge),n=len(y))
     # Band-limit for the worklet's maximum upward playback rate.
     y=sosfiltfilt(butter(5,8700,fs=rate,output='sos'),y)
     env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,min(4900,len(y)//4))))
@@ -159,7 +167,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==7
+assert len(sys.argv)==6
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -201,19 +209,21 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     car['up']=excerpts(upshifts[i])
     car['down']=excerpts(downshifts[i])
 # Shared real backfires. Trim the preceding engine note and retain the
-# spacing of each group of pops. The two inputs are Freesound HQ previews.
+# spacing of each group of pops. Use the credited Freesound HQ preview.
 def backfires(path,windows):
     source=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-f','f32le','-']),'<f')
     result=[]
     for t,d in windows:
         y=source[round(t*rate):round((t+d)*rate)]
-        y=sosfiltfilt(butter(2,[90,4600],fs=rate,btype='bandpass',output='sos'),y)
-        y[:220]*=np.linspace(0,1,220)
+        y=sosfiltfilt(butter(2,[390,7300],fs=rate,btype='bandpass',output='sos'),y)
+        y[:100]*=np.linspace(0,1,100)
         y[-1450:]*=np.linspace(1,0,1450)**2
         result.append(append(.88*y/np.max(abs(y))))
     return result
-bursts=backfires(sys.argv[5],[(59.872,.36),(66.089,.315),(67.946,.44),(73.44,.41),(75.51,.42)])
-pops=backfires(sys.argv[6],[(6.538,.115),(6.655,.136),(11.349,.16)])
+# Short, isolated pulses under power. Keep a second, quieter crack
+# in the overrun takes without retriggering a large cluster on every shift.
+bursts=backfires(sys.argv[5],[(60.014,.237),(66.416,.212),(73.712,.145),(75.738,.184),(79.467,.207)])
+pops=backfires(sys.argv[5],[(60.166,.091),(61.815,.084),(66.536,.081),(68.277,.095),(73.897,.089),(75.826,.094)])
 for car in cars:
     car['hits']=bursts
     car['pull']=pops
@@ -221,4 +231,4 @@ with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
     encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0, CC BY 4.0 and CC0 credits. Backfires by Jonas_Jocys and richwise.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0 and CC BY 4.0 credits. Backfires by Jonas_Jocys.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')

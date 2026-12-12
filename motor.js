@@ -84,7 +84,7 @@ class EngineSynth {
           (this.shiftIndex+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
         this.shiftClip=clips[this.shiftIndex]
         this.shiftPos=down?0:-Math.round(this.rate*this.shiftLength*.48)
-        this.shiftGain=force*(down?.51:model===1?.27:.52)
+        this.shiftGain=force*(down?.51:model===1?.27:model===0?.32:.52)
       }
     }
     // Use the recorded pressure release only on a loaded Turbo S lift.
@@ -118,17 +118,18 @@ class EngineSynth {
       this.pull=true
       this.burst=.10
       this.next=.008
-      this.strength=level===2?.78:.57
+      this.strength=level===2?.65:.45
     }
     else if(highShift||(lifted||down||(changed&&(hard||v[1]>.48)))&&
             (down?Math.max(this.rpm,v[9]||0)>this.limits[model]*.335:this.rpm>2450)){
       // Keep the actual decay. Never stamp a fixed number of percussion
       // hits over the downshift, or cut the engine level to make room.
       if(highShift||(!this.hit&&this.burst<=0)){
-        this.pull=false
+        this.pull=changed&&!down
         this.burst=.35
-        this.next=down?.17:highShift?.047:changed?.105:.044
-        this.strength=(level===2?1.02:.65)*(highShift?1.28:down?1.12:1)
+        this.next=down?.16:changed?this.shiftLength*.38:.065
+        const intensity=Math.min(1,Math.max(this.rpm,v[9]||0)/(this.limits?.[model]||7500))
+        this.strength=(level===2?.90:.56)*(.62+.42*intensity)*(this.pull?1.35:.89)
       }
     }
     this.drive=v

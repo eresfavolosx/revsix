@@ -29,7 +29,7 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <button data-time="31.7">Downshift · 3 → 2 → 1</button>
 </section>
 <footer>The original is a separate excerpt at source speed. It has its own level and timing. Jump buttons return to the selected drive.
-<p id="source"></p>Audio 10 adds edited backfires from <a href="https://freesound.org/people/Jonas_Jocys/sounds/457733/">Jonas_Jocys</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and <a href="https://freesound.org/people/richwise/sounds/478756/">richwise</a> (CC0). Engine recordings trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
+<p id="source"></p>Both versions include edited backfires from <a href="https://freesound.org/people/Jonas_Jocys/sounds/457733/">Jonas_Jocys</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and Audio 10 includes <a href="https://freesound.org/people/richwise/sounds/478756/">richwise</a> (CC0). Engine recordings trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
 </main>
 <script>
 const tracks=/*RECORDINGS*/[]
@@ -44,7 +44,7 @@ function load(next,seek,play){
   sound.currentTime=seek
   for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
   for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
-  $('now').textContent=t.title+' · '+({before:'Audio 9 · Exhaust · Sport',exhaust:'Audio 10 · Exhaust · Sport',cabin:'Audio 10 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
+  $('now').textContent=t.title+' · '+({before:'Audio 10 · Exhaust · Sport',exhaust:'Audio 11 · Exhaust · Sport',cabin:'Audio 11 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
   const link=document.createElement('a')
   link.href=t.credit[1]
   link.textContent=t.credit[0]
