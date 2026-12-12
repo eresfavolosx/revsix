@@ -20,6 +20,9 @@ with sync_playwright() as pw:
         page.screenshot(path=f'/tmp/otd{width}.png',full_page=True)
         print(width,page.evaluate('[document.body.scrollWidth,document.body.scrollHeight]'))
         assert page.evaluate('document.body.scrollWidth')<=width
+        page.click('#listen')
+        page.wait_for_function("document.querySelector('#listen').textContent.includes('Stop recording')")
+        page.click('#listen')
         page.click('#start')
         page.wait_for_selector('.on')
         page.wait_for_timeout(520)
@@ -39,13 +42,13 @@ with sync_playwright() as pw:
         page.keyboard.up('ArrowDown')
         assert page.inner_text('#speed')=='0'
         page.click('.models button:nth-child(2)')
-        assert page.inner_text('h1')=='911 Turbo S'
-        assert page.locator('.models button:visible').count()==9
-        page.click('.models button:nth-child(5)')
+        assert page.inner_text('h1')=='911 Turbo'
+        assert page.locator('.models button:visible').count()==6
+        page.click('.models button:nth-child(4)')
         assert 'GT-R' in page.inner_text('h1')
         page.click('#browse')
-        page.get_by_text('Supra Mk IV',exact=False).click()
-        assert page.inner_text('h1')=='Supra Mk IV'
+        page.get_by_text('Mustang GT',exact=False).click()
+        assert page.inner_text('h1')=='Mustang GT'
         page.click('#manual')
         page.click('#up')
         page.wait_for_timeout(120)
@@ -84,7 +87,7 @@ with sync_playwright() as pw:
         page.click('#start')
         assert page.evaluate('window.cleared')
         page.reload()
-        assert page.inner_text('h1')=='Supra Mk IV'
+        assert page.inner_text('h1')=='Mustang GT'
         assert not errors,errors
         page.close()
     browser.close()

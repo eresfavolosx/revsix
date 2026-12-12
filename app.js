@@ -7,10 +7,11 @@ const get=key=>{try{return localStorage.getItem('otd-'+key)}catch{return null}}
 const pedals=['gas','brake','rev']
 const points=new Map(), keys=new Set()
 const active=id=>keys.has(id)||[...points.values()].includes(id)
-let index=!!profiles[Number(get('car'))]?Number(get('car')):0
+let index=!!profiles[Number(get('recordedCar'))]?Number(get('recordedCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=2'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=4'
+let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
 function loudness(){
@@ -19,15 +20,49 @@ function loudness(){
   volume.style.setProperty('--vol',level+'%')
   $('mute').querySelector('use').setAttribute('href',level?'#speaker':'#silent')
   $('mute').setAttribute('aria-label',level?'Mute sound':'Unmute sound')
+  if(previewGain)previewGain.gain.setTargetAtTime(level/100,ctx.currentTime,.02)
   if(master) master.gain.setTargetAtTime(running?level/100:0,ctx.currentTime,.022)
   save('volume',level)
 }
 volume.oninput=loudness
 $('mute').onclick=()=>{volume.value=+volume.value?0:restore;loudness()}
 loudness()
-async function prepareAudio(){
-  if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
+
+function stopPreview(){
+  requestId++
+  if(preview){preview.onended=null;preview.stop();preview=null}
+  $('listen').textContent='▶ Play recording'
+}
+async function loadBank(){
+  if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
   await ctx.resume()
+  if(!decoded){
+    const bytes=Uint8Array.from(atob(audioBank.mp3),c=>c.charCodeAt(0))
+    decoded=ctx.decodeAudioData(bytes.buffer).catch(e=>{decoded=null;throw e})
+  }
+  return decoded
+}
+$('listen').onclick=async()=>{
+  if(preview){stopPreview();return}
+  if(running||starting)return
+  const token=++requestId
+  $('listen').textContent='Loading…'
+  try{
+    const buffer=await loadBank()
+    if(token!==requestId)return
+    const [start,length]=audioBank.cars[index].preview
+    if(!previewGain){previewGain=ctx.createGain();previewGain.connect(ctx.destination)}
+    previewGain.gain.value=volume.value/100
+    preview=ctx.createBufferSource()
+    preview.buffer=buffer
+    preview.connect(previewGain)
+    preview.onended=()=>{if(token===requestId){preview=null;stopPreview()}}
+    preview.start(0,start,length)
+    $('listen').textContent='■ Stop recording'
+  }catch{stopPreview();$('hint').textContent='Recording unavailable. Reload and try again.'}
+}
+async function prepareAudio(){
+  const buffer=await loadBank()
   if(node) return
   master=ctx.createGain()
   master.gain.value=0
@@ -42,6 +77,7 @@ async function prepareAudio(){
     node.onaudioprocess=({outputBuffer:b})=>motor.fill(b.getChannelData(0),b.getChannelData(1))
     node.send=v=>motor.set(v)
   }
+  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,hits:audioBank.hits,limits:profiles.map(c=>c.limit)})
   node.connect(master)
 }
 const polar=(angle,r)=>[220+r*Math.sin(angle*Math.PI/180),218-r*Math.cos(angle*Math.PI/180)]
@@ -83,13 +119,14 @@ function render(){
   }
 }
 function select(i){
+  stopPreview()
   const car=profiles[i]
   index=i
-  save('car',i)
+  save('recordedCar',i)
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
-  $('count').textContent='0'+(i+1)+' / 09'
+  $('count').textContent='0'+(i+1)+' / 06'
   models.forEach((b,j)=>{
     b.setAttribute('aria-pressed',i===j)
     b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
@@ -105,8 +142,8 @@ function select(i){
   scale()
   render()
 }
-const short=['GT3','Turbo S','GT3 RS','Supra','GT-R','RX-7','NSX','Mustang','LFA']
-function picture(i){return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+const short=['GT3','Turbo','GT3 RS','GT-R','Mustang','LFA']
+function picture(i){i=[0,1,2,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
 profiles.forEach((profile,i)=>{
   const btn=document.createElement('button')
   btn.innerHTML='<span class="'+picture(i)+'"></span><small>'+profile.make+'</small>'+profile.name
@@ -270,7 +307,7 @@ function stop(){
   wake?.release().catch(()=>{});wake=null
   loudness()
   node?.send([0,0,index,0,0])
-  setTimeout(()=>{if(!running&&!starting)ctx?.suspend().catch(()=>{})},160)
+  setTimeout(()=>{if(!running&&!starting&&!preview)ctx?.suspend().catch(()=>{})},160)
   const {manual,crackle}=drive
   drive=Object.assign(new Drive(index),{manual,crackle})
   document.body.classList.remove('on')
@@ -285,6 +322,7 @@ function stop(){
 $('start').onclick=async()=>{
   if(starting)return
   if(running){stop();return}
+  stopPreview()
   starting=true
   try{
     await prepareAudio()
@@ -302,7 +340,7 @@ $('start').onclick=async()=>{
     $('hint').textContent='Audio could not start. Try a browser with Web Audio enabled.'
   }finally{starting=false}
 }
-document.onvisibilitychange=()=>{if(document.hidden&&running)stop()}
+document.onvisibilitychange=()=>{if(document.hidden){stopPreview();if(running)stop()}}
 window.onpagehide=()=>{if(running)stop()}
 $('help').onclick=()=>{releaseAll();$('guide').showModal()}
 if(!document.fullscreenEnabled)$('expand').hidden=true

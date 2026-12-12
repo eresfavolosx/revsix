@@ -132,3 +132,7 @@ main{gap:9px}.studio{width:min(92%,40vh)}.readout strong{font-size:clamp(30px,4.
 @media(min-width:761px) and (max-height:900px){
 header{min-height:9vh}main{padding-top:2vh}.studio{margin:0 auto 1vh;width:min(100%,72vh)}.tray{margin-top:1.5vh}.shell{padding-bottom:1vh}.hint{margin-bottom:1vh}
 }
+
+#listen{margin:0 auto 8px;color:#fff;background:#242528;border:1px solid #434449;font-size:14px;padding:9px 19px;border-radius:22px}
+#listen:hover{border-color:var(--accent)}
+.on #listen{display:none}

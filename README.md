@@ -8,7 +8,7 @@ Run `python3 -m http.server 8080 --bind 127.0.0.1` and visit http://localhost:80
 
 Set up while parked. Keep volume low enough to hear warnings. Use automatic mode on the road. Have a passenger handle changes. Some in-car browsers restrict media, geolocation or background execution. A phone connected over Bluetooth is another playback option. The page stops audio and GPS when hidden.
 
-- Choose Garage for all nine profiles. All nine cars are also available directly on the dashboard.
+- Select a car and tap Play recording with the engine off to hear an excerpt at its original speed.
 - Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
 - Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
 - Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect.
@@ -16,15 +16,15 @@ Set up while parked. Keep volume low enough to hear warnings. Use automatic mode
 
 ## Sound design
 
-The three Porsche 911 variants (GT3, Turbo S and GT3 RS), Toyota Supra Mk IV, Nissan Skyline GT-R R34, Mazda RX-7 FD, Honda NSX, classic Ford Mustang GT and Lexus LFA blend recorded loops with synthesis. See [SOUND.md](SOUND.md) for reference links, generation differences and recording limitations. Tuning favors audible shifts at normal speeds. Figures are simulator settings. No commercial game audio, manufacturer recordings or TeslaSound code or samples are included.
+The Porsche 911 GT3, Turbo and GT3 RS, Nissan Skyline GT-R R34, Ford Mustang GT 5.0 and Lexus LFA use a bank of recorded samples. Driving changes pitch and level with RPM and throttle. See [SOUND.md](SOUND.md) for credits, licenses and limitations. The same edited GT3 RS transients provide crackle for all cars.
 
 - `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
-- `motor.js` renders stereo PCM from pulse trains, bank harmonics, intake noise, resonant delays, boost, torque cuts, limiter and exhaust transients. Keep the voice table in the same order as the profiles.
+- `motor.js` plays the loop layers, shift cuts, stereo reflections and optional transients from `sounds.js`.
 - `app.js` drives the dashboard, controls, permission lifecycle and Web Audio worklet. No coordinates leave the app or enter storage. Only the sound profile, volume, crackle and speed unit persist locally. Hosting providers and devices can still process ordinary network and location-service requests.
 
 ## Tests
 
-Run `node --test engine.test.cjs` with Node 22 or later. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
+Run `node --test engine.test.cjs` with Node 22 or later and FFmpeg. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
 
 ## Firebase Hosting
 
@@ -48,4 +48,4 @@ To update the same dedicated project use `npx --yes firebase-tools@15.39.0 deplo
 
 ## License
 
-MIT. Car artwork is AI-generated for this project and included under the same terms to the extent the contributors hold rights. Brand names, marks and vehicle designs remain with their respective owners. No endorsement or affiliation with Tesla, Porsche, any other manufacturer or TeslaSound is implied.
+Code is MIT. Audio has separate [Creative Commons terms](SOUND.md). Car artwork is AI-generated for this project and included under the same terms to the extent the contributors hold rights. Brand names, marks and vehicle designs remain with their respective owners. No endorsement or affiliation with Tesla, Porsche, any other manufacturer or TeslaSound is implied.

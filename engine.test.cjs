@@ -2,9 +2,23 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {Drive,profiles,SpeedSensor}=require('./drive.js')
 const EngineSynth=require('./motor.js')
+const bank=require('./sounds.js')
+const wav=require('node:child_process').execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(bank.mp3,'base64'),maxBuffer:32000000})
+const pcm=new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
+test('every car has a recorded preview and three or more distinct layers',()=>{
+ assert.equal(bank.cars.length,profiles.length)
+ for(const c of bank.cars){
+   assert.ok(c.layers.length>=3 && c.preview[1]>4)
+   for(const [t,d] of [c.preview,...c.layers.map(l=>l.slice(1))]){
+     const clip=pcm.subarray(Math.round(t*48000),Math.round((t+d)*48000))
+     assert.ok(clip.length>10000 && clip.some(x=>Math.abs(x)>.05))
+   }
+ }
+})
 for(const [id,profile] of profiles.entries()){
  test(profile.name+' idle, rev, shift, coast, stop and stereo rendering',()=>{
   let sim=new Drive(id), motor=new EngineSynth(48000)
+  motor.set({pcm,cars:bank.cars,hits:bank.hits,limits:profiles.map(c=>c.limit)})
   let l=new Float32Array(800),r=new Float32Array(800), power=0,difference=0
   function run(frames,gas=false,brake=false,rev=false){
    for(let i=0;i<frames;i++){
@@ -51,7 +65,7 @@ test('manual holds gear at redline, refuses over-rev and out-of-range shifts',()
   assert.equal(d.shiftBy(-1),false)
   for(let i=0;i<320;i++) d.step(1/60,true,false,false)
   assert.equal(d.gear,0)
-  assert.equal(d.speed,68)
+  assert.equal(d.speed,71)
   assert.equal(d.shiftBy(1),true)
   for(let i=0;i<90;i++) d.step(1/60,true,false,false)
   assert.equal(d.shiftBy(-1),false)

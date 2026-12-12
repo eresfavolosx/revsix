@@ -1,13 +1,10 @@
 // Ratios and shift thresholds are tuned for audible changes at everyday speeds.
 const profiles = [
   {make:'Porsche',name:'911 GT3', spec:'4.0 L flat-six', limit:9000, idle:940, gears:[67,107,151,194,240,282,318]},
-  {make:'Porsche',name:'911 Turbo S', spec:'3.8 L twin-turbo flat-six', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330]},
+  {make:'Porsche',name:'911 Turbo', spec:'3.8 L twin-turbo flat-six', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330]},
   {make:'Porsche',name:'911 GT3 RS', spec:'4.0 L flat-six', limit:9000, idle:1060, gears:[60,96,135,176,214,254,296]},
-  {make:'Toyota',name:'Supra Mk IV',spec:'3.0 L 2JZ twin-turbo',limit:7000,idle:850,gears:[68,112,157,205,255,290]},
   {make:'Nissan',name:'GT-R R34',spec:'2.6 L RB26 twin-turbo',limit:8000,idle:890,gears:[71,113,159,202,252,299]},
-  {make:'Mazda',name:'RX-7 FD',spec:'1.3 L twin-rotor',limit:8000,idle:980,gears:[64,106,158,217,254]},
-  {make:'Honda',name:'NSX',spec:'3.0 L VTEC V6',limit:8000,idle:820,gears:[75,123,171,219,270]},
-  {make:'Ford',name:'Mustang GT',spec:'4.9 L crossplane V8',limit:6000,idle:740,gears:[73,124,166,210]},
+  {make:'Ford',name:'Mustang GT',spec:'5.0 L crossplane V8',limit:6000,idle:740,gears:[73,124,166,210]},
   {make:'Lexus',name:'LFA',spec:'4.8 L V10',limit:9000,idle:1010,gears:[83,128,172,219,270,325]}
 ]
 class Drive {
