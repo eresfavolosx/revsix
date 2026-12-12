@@ -12,12 +12,12 @@ nav button{flex:auto}button:hover{border-color:#ff9986}audio{width:100%;margin:8
 p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin-top:28px;padding-top:18px}a{color:#ff9986}
 </style>
 <main>
-<header>TESLA GAS &nbsp; / &nbsp; AUDIO 07</header>
+<header>TESLA GAS &nbsp; / &nbsp; EXHAUST LAB</header>
 <h1>Exhaust comparison</h1>
-<p>Start low. Switch between versions during playback to keep your place. Both drives use the same inputs and are matched to −17 LUFS. Gear timing varies.</p>
+<p>Start low. Switch between versions during playback to keep your place. All drives use the same inputs and are matched to −17 LUFS. Gear timing varies. Use headphones to judge the virtual rear mix.</p>
 <nav id="cars" aria-label="Car"></nav>
 <section id="takes" aria-label="Recording">
-<button data-key="v6">A · Before</button><button data-key="v7">B · After</button><button data-key="ref">Original recording</button>
+<button data-key="v6">A · Before</button><button data-key="v7">B · Direct</button><button data-key="v8">C · Virtual rear</button><button data-key="ref">Original recording</button>
 </section>
 <audio controls preload="auto" id="sound"></audio>
 <p id="now" aria-live="polite"></p>
@@ -34,7 +34,8 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <script>
 const tracks=/*RECORDINGS*/[]
 const $=id=>document.getElementById(id),sound=$('sound')
-let car=0,key='v7',drive=key,position=0
+let car=0,key=tracks[0]?.v8?'v8':'v7',drive=key,position=0
+if(!tracks[0]?.v8)document.querySelector('[data-key=v8]').remove()
 function load(next,seek,play){
   key=next
   if(key!=='ref')drive=key
@@ -43,7 +44,7 @@ function load(next,seek,play){
   sound.currentTime=seek
   for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
   for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
-  $('now').textContent=t.title+' · '+({v6:'Version 6',v7:'Version 7',ref:'Original excerpt'})[key]
+  $('now').textContent=t.title+' · '+({v6:'Version 6',v7:'New engine · direct stereo',v8:'New engine · virtual rear',ref:'Original excerpt'})[key]
   const link=document.createElement('a')
   link.href=t.credit[1]
   link.textContent=t.credit[0]

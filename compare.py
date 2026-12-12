@@ -6,7 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-before,after,out=map(Path,sys.argv[1:])
+before,after,out=map(Path,sys.argv[1:4])
+versions=[('v6',before),('v7',after)]
+if len(sys.argv)>4:
+    versions.append(('v8',Path(sys.argv[4])))
 out.mkdir(exist_ok=True,parents=True)
 root=Path(__file__).parent
 credits=(root/'SOUND.md').read_text()
@@ -23,7 +26,7 @@ def mp3(path,options,**kwargs):
 
 for i,name in enumerate(['gts','turbo','r32','gt500']):
     entry=dict(title=names[i],credit=sources[i])
-    for version,folder in [('v6',before),('v7',after)]:
+    for version,folder in versions:
         audio=folder/(name+'.wav')
         result=subprocess.run(['ffmpeg','-hide_banner','-i',str(audio),'-af','loudnorm=print_format=json','-f','null','-'],
                               check=True,stderr=subprocess.PIPE).stderr.decode()

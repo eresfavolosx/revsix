@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=7'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=8'
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -29,6 +29,85 @@ volume.oninput=loudness
 $('mute').onclick=()=>{volume.value=+volume.value?0:restore;loudness()}
 loudness()
 
+// Use the Web Audio speaker order for quad and 5.1. A stereo destination
+// can't select physical speakers. Place two virtual exhausts behind the
+// listener instead (the default listener faces -Z). Keep a direct bypass.
+function exhaustOutput(context,channels=context.destination.maxChannelCount){
+  const destination=context.destination
+  const input=context.createGain(),direct=context.createGain(),rear=context.createGain()
+  input.channelCount=2
+  input.channelCountMode='explicit'
+  input.connect(direct)
+  direct.connect(destination)
+  const split=context.createChannelSplitter(2)
+  input.connect(split)
+  let route='Stereo only'
+  const count=channels>=6?6:channels===4?4:2
+  if(count>2){
+    try{
+      if(destination.channelCount!==count)destination.channelCount=count
+      if(destination.channelCount===count){
+        const bus=context.createChannelMerger(count)
+        split.connect(bus,0,count-2)
+        split.connect(bus,1,count-1)
+        bus.connect(rear)
+        route=count===4?'Quad · rear pair':'5.1 · surround pair'
+      }
+    }catch{/* Some devices advertise surround but reject configuration. */}
+  }
+  if(route==='Stereo only'&&context.createPanner){
+    try{
+      const pair=context.createGain()
+      pair.gain.value=.53
+      for(let side=0;side<2;side++){
+        const p=context.createPanner()
+        p.panningModel='HRTF'
+        p.rolloffFactor=0
+        if(p.positionX){
+          p.positionX.value=side?.53:-.53
+          p.positionY.value=-.32
+          p.positionZ.value=1.8
+        }else p.setPosition(side?.53:-.53,-.32,1.8)
+        split.connect(p,side)
+        p.connect(pair)
+      }
+      // Filtering can introduce new peaks after the engine limiter.
+      const guard=context.createDynamicsCompressor()
+      guard.threshold.value=-3
+      guard.knee.value=2
+      guard.ratio.value=16
+      guard.attack.value=.001
+      guard.release.value=.10
+      pair.connect(guard)
+      // Match direct loudness and leave headroom for intersample peaks.
+      const trim=context.createGain()
+      trim.gain.value=.79
+      guard.connect(trim)
+      trim.connect(rear)
+      route='Stereo · virtual rear'
+    }catch{/* Keep the direct path on legacy Web Audio implementations. */}
+  }
+  rear.connect(destination)
+  function selectRear(enabled,initial=false){
+    const active=enabled&&route!=='Stereo only'
+    function set(gain,value){
+      if(initial)gain.value=value
+      else gain.setTargetAtTime(value,context.currentTime,.015)
+    }
+    set(direct.gain,active?0:1)
+    set(rear.gain,active?1:0)
+    return enabled?route:'Direct stereo'
+  }
+  return {input,selectRear}
+}
+let output
+const placement=$('placement')
+placement.value=get('placement')==='direct'?'direct':'rear'
+function setPlacement(initial){
+  if(output)$('route').textContent=output.selectRear(placement.value==='rear',initial)
+}
+placement.onchange=()=>{save('placement',placement.value);setPlacement(false)}
+
 function stopPreview(){
   requestId++
   if(preview){preview.onended=null;preview.stop();preview=null}
@@ -37,6 +116,10 @@ function stopPreview(){
 async function loadBank(){
   if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
   await ctx.resume()
+  if(!output){
+    output=exhaustOutput(ctx)
+    setPlacement(true)
+  }
   if(!decoded){
     const bytes=Uint8Array.from(atob(audioBank.mp3),c=>c.charCodeAt(0))
     decoded=ctx.decodeAudioData(bytes.buffer).catch(e=>{decoded=null;throw e})
@@ -52,7 +135,7 @@ $('listen').onclick=async()=>{
     const buffer=await loadBank()
     if(token!==requestId)return
     const [start,length]=audioBank.cars[index].preview
-    if(!previewGain){previewGain=ctx.createGain();previewGain.connect(ctx.destination)}
+    if(!previewGain){previewGain=ctx.createGain();previewGain.connect(output.input)}
     previewGain.gain.value=volume.value/100
     preview=ctx.createBufferSource()
     preview.buffer=buffer
@@ -67,7 +150,7 @@ async function prepareAudio(){
   if(node) return
   master=ctx.createGain()
   master.gain.value=0
-  master.connect(ctx.destination)
+  master.connect(output.input)
   try{
     await ctx.audioWorklet.addModule(workletURL)
     node=new AudioWorkletNode(ctx,'engine-synth',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]})

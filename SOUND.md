@@ -41,3 +41,9 @@ The v6 comparison uses commit `22a0898`. The 37.7-second stereo renders run at 4
 | GT500 | 0.82 → 0.37 | 333 → 416 | −1.15 | Stronger growl under power. Wind and shifting resonances remain audible. |
 
 Repetition is the maximum correlation of mean-centred log power across six bands at lags of 0.25–1.5 s during that cruise. Lower similarity can reflect different noise or shift timing. This small test is not a realism score. Dominant Hz is the median strongest 35–750 Hz spectral peak, which can jump between harmonics. For example, the Turbo S cruise peak varied more in v7. The reference recordings contain unsynchronized revs and no verified RPM trace. No in-car listening or physical GPS validation is implied. See the comparison commands in README.md.
+
+## Audio 8
+
+The engine and source bank are unchanged from v7. The new output stage routes recording previews and engine audio through the same path. Rear uses channels 3 and 4 on quad or 5 and 6 on 5.1, counted from one, in [Web Audio speaker order](https://www.w3.org/TR/webaudio-1.0/#ChannelOrdering). Direct stereo uses the front pair. Stereo fallback positions two HRTF sources behind the default listener. Browser filters vary, and speakers can weaken the illusion. Only the operating system and vehicle decide which physical speakers reproduce the stream.
+
+The optional C comparison uses Chromium's stereo HRTF rendering, with compression and output trim. In one full-volume test, FFmpeg true peaks ranged from −2.6 to −2.3 dBTP before loudness matching. The player cannot demonstrate discrete rear routing using stereo files.

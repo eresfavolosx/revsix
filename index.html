@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a0b0d">
 <title>Tesla Gas · Engine simulator</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -77,6 +77,10 @@
 <form method="dialog"><button aria-label="Close">×</button></form>
 <h2>Tesla Gas</h2>
 <p>Set up while parked. Keep the volume low enough to hear traffic, sirens and vehicle alerts. Keep your attention on the road.</p>
+<h3>Exhaust position</h3>
+<div class="placement"><select aria-label="Exhaust position" id="placement"><option value="rear">Rear</option><option value="direct">Direct stereo</option></select>
+<span id="route" role="status">Start audio to check the output</span></div>
+<p>Rear uses surround speakers when available. On stereo, the effect is virtual. For physical rear focus while parked, open Media Player settings in your Model Y and move Balance toward the rear seats. This affects other media too.</p>
 <h3>Exhaust recordings</h3><p>Choose the Carrera GTS or Turbo S with Fi Exhaust, the R32 with an HKS Super Drager, or the Shelby GT500. Tap Play recording for an original-speed excerpt. Hold Rev while stopped to hear the recorded throttle attack blend into simulated RPM. Microphone placement is unconfirmed.</p>
 <h3>Test drive</h3><p>Start the engine and hold Gas (↑) or Brake (↓). Release to coast. Hold Rev (space) at a standstill. Tap the speed to switch units.</p>
 <h3>Gearbox &amp; exhaust</h3><p>Choose Manual for the − and + paddles or use the left and right arrow keys. Downshifts that would exceed the redline are blocked. Switch back to Auto for hands-free driving. Tap Crackle to cycle through Off, Sport and Race. Lift above 2,500 RPM for a burble. Higher-RPM downshifts blip the throttle, then add a short burst. Race gives the strongest bangs.</p>
@@ -84,5 +88,5 @@
 <p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
 <p class="fine">Independent open-source simulator. Recorded engine audio follows simulated RPM. Reference years and exhausts vary. Illustrations are AI-generated. Each optional crackle effect uses short sounds from that vehicle’s own track. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">audio credits and licenses</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
 </dialog>
-<script src="sounds.js?v=7"></script><script src="motor.js?v=7"></script><script src="drive.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="sounds.js?v=8"></script><script src="motor.js?v=8"></script><script src="drive.js?v=8"></script><script src="app.js?v=8"></script>
 </body></html>

@@ -4,6 +4,10 @@ Tesla Gas is an independent engine sound simulator for a foreground browser. It 
 
 ## Try it
 
+[Open Tesla Gas](https://teslagas.novu.works/?audio=8) · [Firebase URL](https://open-tesla-drive.web.app/?audio=8)
+
+Start audio and open the information button to see **Exhaust position**. Rear is the default. It selects the surround pair on supported quad and 5.1 outputs. On stereo devices it uses virtual positioning, best assessed with headphones. Choose Direct stereo for an unprocessed output path. For a physical rear bias on a stereo vehicle browser, adjust Media Player settings while parked. Drag Balance toward the rear seats. This affects other media. See the [Model Y manual](https://www.tesla.com/ownersmanual/modely/en_us/Owners_Manual.pdf#page=180).
+
 Run `python3 -m http.server 8080 --bind 127.0.0.1` and visit http://localhost:8080. For a single-file demo run `python3 standalone.py` and open the generated HTML in a modern browser. Use HTTPS for GPS outside localhost. The local file can use a legacy audio fallback.
 
 Set up while parked. Keep volume low enough to hear warnings. Use automatic mode on the road. Have a passenger handle changes. Some in-car browsers restrict media, geolocation or background execution. A phone connected over Bluetooth is another playback option. The page stops audio and GPS when hidden.
@@ -20,11 +24,11 @@ Choose the 911 Carrera GTS or 911 Turbo S with Fi Exhaust, the Skyline GT-R R32 
 
 - `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
 - `motor.js` plays the loop layers, shift cuts, stereo reflections and optional transients from `sounds.js`.
-- `app.js` drives the dashboard, controls, permission lifecycle and Web Audio worklet. No coordinates leave the app or enter storage. Only the sound profile, volume, crackle and speed unit persist locally. Hosting providers and devices can still process ordinary network and location-service requests.
+- `app.js` drives the dashboard, controls, permission lifecycle and Web Audio worklet. No coordinates leave the app or enter storage. Only the sound profile, volume, crackle, exhaust position and speed unit persist locally. Hosting providers and devices can still process ordinary network and location-service requests.
 
 ## Tests
 
-Run `node --test engine.test.cjs` with Node 22 or later and FFmpeg. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
+Run `node --test engine.test.cjs` with Node 22 or later and FFmpeg. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Run `python3 routing.py http://localhost:8080` to check the selector and isolated stereo, quad and 5.1 buses. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
 
 ## Audio comparison
 
@@ -37,6 +41,13 @@ node render.cjs ../listen/v6 ../listen/baseline
 node render.cjs ../listen/v7
 python3 compare.py ../listen/v6 ../listen/v7 ../listen/player
 python3 analyze.py ../listen/v6 ../listen/v7
+```
+
+To include a third virtual-rear mix, start the server above and run the following with Python Playwright and Chromium installed.
+
+```sh
+python3 routing.py http://localhost:8080 ../listen/v7 ../listen/v8
+python3 compare.py ../listen/v6 ../listen/v7 ../listen/player ../listen/v8
 ```
 
 Open `../listen/player/Tesla Gas - Listen.html`. Select a car and compare A and B at the same timestamp. The last trial starts in third for two manual downshifts with Race enabled. Both renders use the same driver inputs. Shift points and simulated vehicle speeds can differ. The original excerpts are independent demonstrations.
