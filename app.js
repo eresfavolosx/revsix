@@ -10,7 +10,7 @@ const active=id=>keys.has(id)||[...points.values()].includes(id)
 let index=!!profiles[Number(get('car'))]?Number(get('car')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=2'
 const volume=$('volume')
 volume.value=get('volume')??35
 function loudness(){
@@ -90,11 +90,10 @@ function select(i){
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
   $('count').textContent='0'+(i+1)+' / 09'
-  const group=Math.floor(i/3)*3
   models.forEach((b,j)=>{
-    b.setAttribute('aria-pressed',i===group+j)
-    b.innerHTML='<span class="'+picture(group+j)+'"></span>'+short[group+j]
-    b.onclick=()=>select(group+j)
+    b.setAttribute('aria-pressed',i===j)
+    b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
+    b.onclick=()=>select(j)
   })
   Array.from($('grid').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
   $('model').textContent=car.name
@@ -163,7 +162,9 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{keys.delete(keyboard[e.code]);input()}
 window.onblur=releaseAll
+let retryTimer
 function stopGPS(){
+  clearInterval(retryTimer)
   if(watch!==null) navigator.geolocation.clearWatch(watch)
   watch=null;sensor=new SpeedSensor();gpsError=''
 }
@@ -173,20 +174,42 @@ function startGPS(){
   gpsText('Waiting for GPS')
   $('hint').textContent='Allow precise location. Speed is processed on this device.'
   if(!navigator.geolocation||!window.isSecureContext){gpsError='GPS needs HTTPS. Switch to Test drive.';return}
+  let denied=false, pending=false
+  function receive(pos){
+    if(current!==sensor||denied)return
+    if(sensor.accept(pos))gpsError=''
+    else if(pos.coords.accuracy>65)gpsError='Low GPS accuracy. Retrying automatically.'
+  }
+  function failed(e){
+    if(current!==sensor||denied)return
+    if(e.code===1){
+      denied=true
+      clearInterval(retryTimer)
+      sensor.time=0;sensor.last=null
+      gpsError='Location denied. Allow it in site settings and restart.'
+    }else if(sensor.read(Date.now())===null)gpsError='No fresh location. Retrying automatically. Try phone GPS if this persists.'
+  }
+  const geo=navigator.geolocation
+  const options={enableHighAccuracy:true,maximumAge:0,timeout:6000}
   try{
-    watch=navigator.geolocation.watchPosition(pos=>{
-      if(current!==sensor)return
-      if(sensor.accept(pos)) gpsError=''
-    },e=>{
-      if(current!==sensor)return
-      sensor.time=0
-      gpsError=e.code===1?'Location denied. Allow it in site settings and restart.':'GPS unavailable. Waiting for a better signal.'
-    },{enableHighAccuracy:true,maximumAge:1000,timeout:10000})
+    watch=geo.watchPosition(receive,failed,options)
+    retryTimer=setInterval(()=>{
+      if(denied||pending||current!==sensor||Date.now()-sensor.time<3000||!geo.getCurrentPosition)return
+      pending=true
+      try{
+        geo.getCurrentPosition(pos=>{pending=false;receive(pos)},e=>{pending=false;failed(e)},options)
+      }catch{pending=false;failed({code:2})}
+    },2000)
   }catch{gpsError='GPS is blocked. Check your location settings.'}
 }
 function switchMode(next){
   if(next===road || starting)return
-  if(running) stop()
+  if(running){
+    releaseAll()
+    stopGPS()
+    drive=Object.assign(new Drive(index),{crackle:drive.crackle,age:1})
+    $('gas').disabled=$('brake').disabled=next
+  }
   road=next;state=''
   drive.manual=false
   tuning()
@@ -194,7 +217,8 @@ function switchMode(next){
   $('test').setAttribute('aria-pressed',!road)
   $('gas').hidden=$('brake').hidden=road
   $('gpsNotice').hidden=!road
-  if(road){
+  if(road&&running)startGPS()
+  else if(road){
     gpsText('GPS off')
     $('hint').textContent='While parked, start the engine and allow location access.'
   }
@@ -210,9 +234,9 @@ function loop(now){
   if(road){
     const value=sensor.read(Date.now())
     speed=value??0
-    const msg=value!==null?'GPS connected':gpsError?'GPS unavailable':sensor.time?'Signal lost':'Waiting for GPS'
+    const msg=value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
     if($('gpsNotice').querySelector('span').textContent!==msg) gpsText(msg)
-    const hint=gpsError||(value!==null?'Sound follows your speed. Keep your attention on the road.':sensor.time?'GPS signal lost. Returning to idle.':'Waiting for location. Speed is processed on this device.')
+    const hint=gpsError||(value!==null?(sensor.source==='waiting'?'No movement detected. If this persists on the road, try phone GPS over Bluetooth.':sensor.source==='estimated'?'Speed estimated from changes in GPS position.':'Speed reported by GPS.'):sensor.time?'Location update overdue. Retrying GPS at idle.':'Waiting for location. Speed is processed on this device.')
     if($('hint').textContent!==hint)$('hint').textContent=hint
   }
   const brake=!road&&active('brake')

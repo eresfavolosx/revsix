@@ -57,21 +57,38 @@ class Drive {
   }
 }
 class SpeedSensor {
-  constructor(){this.last=null;this.speed=0;this.time=0}
+  constructor(){this.last=null;this.speed=0;this.time=0;this.source='waiting'}
   accept({coords:c,timestamp:now}){
-    if(!(c.accuracy<=65) || now<=this.time) return false
-    let kmh=c.speed==null || c.speed<0 ? null : c.speed*3.6
-    if(kmh===null){
+    if(!Number.isFinite(now)||now<=this.time||!Number.isFinite(c.accuracy)||c.accuracy<0||c.accuracy>65)return false
+    const point=Number.isFinite(c.latitude)&&Number.isFinite(c.longitude)
+      ? {lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,now}:null
+    let kmh=Number.isFinite(c.speed)?c.speed*3.6:0
+    if(kmh>395)return false
+    if(kmh>=2.5){
+      this.source='reported'
+      this.last=point
+    }else{
+      // Some browsers report zero even while positions are changing. Keep a
+      // baseline long enough for motion to exceed position uncertainty.
+      kmh=0
       const prev=this.last
-      if(!prev || now-prev.now>10000){this.last={c,now};return false}
-      if(now-prev.now<800) return false
-      const dx=(c.longitude-prev.c.longitude)*Math.cos(c.latitude*Math.PI/180)
-      const meters=111195*Math.hypot(dx,c.latitude-prev.c.latitude)
-      kmh=meters<Math.max(2,.65*Math.max(c.accuracy,prev.c.accuracy))?0:meters*3600/(now-prev.now)
-      if(!kmh && now-prev.now<3000) return false
+      if(point&&prev&&now-prev.now<=10000&&now-this.time<5500){
+        const dt=now-prev.now
+        if(dt<800)return false
+        const dx=(point.lon-prev.lon)*Math.cos(point.lat*Math.PI/180)
+        const distance=111195*Math.hypot(dx,point.lat-prev.lat)
+        const threshold=Math.max(3,.8*Math.max(point.accuracy,prev.accuracy))
+        if(distance>=threshold){
+          kmh=distance*3600/dt
+          if(kmh>395)return false
+          this.last=point
+        }else{
+          if(dt<1800 && this.source==='estimated')return false
+          if(dt>=4500)this.last=point
+        }
+      }else this.last=point
+      this.source=kmh>=2.5?'estimated':'waiting'
     }
-    this.last={c,now}
-    if(!Number.isFinite(kmh) || kmh>395) return false
     this.time=now
     this.speed=kmh<2.5?0:kmh
     return true

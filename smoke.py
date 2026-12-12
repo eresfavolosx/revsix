@@ -10,6 +10,7 @@ with sync_playwright() as pw:
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.add_init_script("""window.watchTest=null;window.cleared=false;
           navigator.geolocation.watchPosition=(ok,err)=>{window.watchTest={ok,err};return 8};
+          navigator.geolocation.getCurrentPosition=ok=>{window.retryGPS=ok};
           navigator.geolocation.clearWatch=id=>{window.cleared=(id===8)};""")
         page.goto(url)
         assert page.title().startswith('Tesla Gas')
@@ -39,6 +40,9 @@ with sync_playwright() as pw:
         assert page.inner_text('#speed')=='0'
         page.click('.models button:nth-child(2)')
         assert page.inner_text('h1')=='911 Turbo S'
+        assert page.locator('.models button:visible').count()==9
+        page.click('.models button:nth-child(5)')
+        assert 'GT-R' in page.inner_text('h1')
         page.click('#browse')
         page.get_by_text('Supra Mk IV',exact=False).click()
         assert page.inner_text('h1')=='Supra Mk IV'
@@ -56,12 +60,24 @@ with sync_playwright() as pw:
         page.click('#mute')
         page.click('#unit')
         page.click('#road')
-        assert page.inner_text('#start')=='Start engine'
-        page.click('#start')
+        assert page.inner_text('#start')=='Stop engine'
         page.wait_for_function("window.watchTest!==null")
+        page.evaluate("""() => {
+          const now=Date.now()
+          for(let i=0;i<3;i++)watchTest.ok({coords:{speed:0,accuracy:5,latitude:18+i*.0001,longitude:-66},timestamp:now-2000+i*1000})
+        }""")
+        page.wait_for_timeout(1200)
+        assert 37<=int(page.inner_text('#speed'))<=41
+        assert 'Estimated' in page.inner_text('#gpsNotice')
         page.evaluate("watchTest.ok({coords:{speed:20,accuracy:4},timestamp:Date.now()})")
         page.wait_for_timeout(1300)
         assert 65<=int(page.inner_text('#speed'))<=73
+        if width==1366:
+            page.wait_for_function("!!window.retryGPS",timeout=8000)
+            page.wait_for_function("document.querySelector('#gpsNotice').innerText.includes('Retrying')",timeout=8000)
+            page.evaluate("retryGPS({coords:{speed:10,accuracy:5},timestamp:Date.now()})")
+            page.wait_for_timeout(500)
+            assert "Live" in page.inner_text("#gpsNotice")
         page.evaluate("watchTest.err({code:1})")
         page.wait_for_timeout(140)
         assert 'denied' in page.inner_text('#hint')

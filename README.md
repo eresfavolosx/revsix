@@ -8,15 +8,15 @@ Run `python3 -m http.server 8080 --bind 127.0.0.1` and visit http://localhost:80
 
 Set up while parked. Keep volume low enough to hear warnings. Use automatic mode on the road. Have a passenger handle changes. Some in-car browsers restrict media, geolocation or background execution. A phone connected over Bluetooth is another playback option. The page stops audio and GPS when hidden.
 
-- Choose Garage for all nine profiles. The three thumbnails switch cars within the current group.
+- Choose Garage for all nine profiles. All nine cars are also available directly on the dashboard.
 - Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
-- Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching drive modes stops playback and defaults to Auto.
+- Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
 - Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect.
-- Select GPS drive, start and grant location. Reported speed takes precedence. When missing, usable sequential positions provide a distance estimate. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
+- Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. The browser requests fresh positions automatically when updates stall. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
 
 ## Sound design
 
-The three Porsche 911 variants (GT3, Turbo S and GT3 RS), Toyota Supra Mk IV, Nissan Skyline GT-R R34, Mazda RX-7 FD, Honda NSX, classic Ford Mustang GT and Lexus LFA use synthesis informed by measured audio spectra. See [SOUND.md](SOUND.md) for reference links, generation differences and recording limitations. Tuning favors audible shifts at normal speeds. Figures are simulator settings. No commercial game audio, manufacturer recordings or TeslaSound code or samples are included.
+The three Porsche 911 variants (GT3, Turbo S and GT3 RS), Toyota Supra Mk IV, Nissan Skyline GT-R R34, Mazda RX-7 FD, Honda NSX, classic Ford Mustang GT and Lexus LFA blend recorded loops with synthesis. See [SOUND.md](SOUND.md) for reference links, generation differences and recording limitations. Tuning favors audible shifts at normal speeds. Figures are simulator settings. No commercial game audio, manufacturer recordings or TeslaSound code or samples are included.
 
 - `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
 - `motor.js` renders stereo PCM from pulse trains, bank harmonics, intake noise, resonant delays, boost, torque cuts, limiter and exhaust transients. Keep the voice table in the same order as the profiles.

@@ -124,3 +124,11 @@ main{gap:9px}.studio{width:min(92%,40vh)}.readout strong{font-size:clamp(30px,4.
 .metrics #down{left:-4%}.metrics #up{right:-4%}
 @media(max-width:760px){.metrics #down{left:-8%}.metrics #up{right:-8%}#browse{top:-5px;height:26px}.identity h1{font-size:min(10vw,5vh,42px);margin-top:7px}}
 @media(min-width:761px){#browse{top:-7px}}
+
+.models{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.models button{width:100%;height:clamp(34px,5vh,50px);border-radius:10px;font-size:clamp(12px,1vw,16px);padding:0 3px;gap:4%}
+.models .car{width:42%;max-width:100px;margin:0}
+@media(max-height:680px){.models button{height:32px}.models{gap:4px}}
+@media(min-width:761px) and (max-height:900px){
+header{min-height:9vh}main{padding-top:2vh}.studio{margin:0 auto 1vh;width:min(100%,72vh)}.tray{margin-top:1.5vh}.shell{padding-bottom:1vh}.hint{margin-bottom:1vh}
+}

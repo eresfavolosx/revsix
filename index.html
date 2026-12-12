@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a0b0d">
 <title>Tesla Gas · Engine simulator</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -31,7 +31,7 @@
 </header>
 <main>
 <section class="garage" aria-label="Engine selection">
-<div class="identity"><button id="browse">Garage <span id="count">01 / 09</span>⌄</button>
+<div class="identity"><button id="browse">All cars <span id="count">01 / 09</span>⌄</button>
 <div class="make" id="make">Porsche</div>
 <h1 id="model">911 GT3</h1>
 <div class="spec"><span id="spec">4.0 L flat-six</span><b></b><span id="trans">7-speed PDK</span><b></b><span id="limit">9,000 rpm</span></div>
@@ -41,6 +41,7 @@
 <button aria-pressed="true"><span class="car"></span>GT3</button>
 <button aria-pressed="false"><span class="car two"></span>Turbo S</button>
 <button aria-pressed="false"><span class="car three"></span>GT3 RS</button>
+<button></button><button></button><button></button><button></button><button></button><button></button>
 </div>
 </section>
 <section class="cluster" aria-label="Instrument cluster">
@@ -82,7 +83,7 @@
 <h3>Gearbox &amp; exhaust</h3><p>Choose Manual for the − and + paddles or use the left and right arrow keys. Downshifts that would exceed the redline are blocked. Switch back to Auto for hands-free driving. Tap Crackle to cycle through Off, Sport and Race. Rev above 2,500 RPM and release to hear the difference.</p>
 <h3>GPS drive</h3><p>Choose GPS drive and start the engine. Allow precise location when prompted. Your browser estimates speed locally and sends no coordinates to this app’s server. A weak or missing signal returns the engine to idle.</p>
 <p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
-<p class="fine">Independent open-source simulator. Synthesized from measured sound profiles with AI-generated car illustrations. Reference years and exhausts vary. The GT-R reference may be simulated. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">sound notes</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
+<p class="fine">Independent open-source simulator. Recorded loops blended with synthesis with AI-generated car illustrations. Reference years and exhausts vary. The GT-R reference may be simulated. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">audio credits and licenses</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
 </dialog>
-<script src="motor.js"></script><script src="drive.js"></script><script src="app.js"></script>
+<script src="motor.js?v=2"></script><script src="drive.js?v=2"></script><script src="app.js?v=2"></script>
 </body></html>
