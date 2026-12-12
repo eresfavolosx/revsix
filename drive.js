@@ -57,40 +57,75 @@ class Drive {
   }
 }
 class SpeedSensor {
-  constructor(){this.last=null;this.speed=0;this.time=0;this.source='waiting'}
-  accept({coords:c,timestamp:now}){
-    if(!Number.isFinite(now)||now<=this.time||!Number.isFinite(c.accuracy)||c.accuracy<0||c.accuracy>65)return false
-    const point=Number.isFinite(c.latitude)&&Number.isFinite(c.longitude)
-      ? {lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,now}:null
+  constructor(){
+    this.last=null
+    this.speed=this.time=this.seen=this.fixes=this.changes=this.peak=this.stale=0
+    this.source='waiting'
+    this.accuracy=null
+    this.candidate=null
+  }
+  accept({coords:c,timestamp:stamp},received=stamp){
+    if(!Number.isFinite(received))return false
+    // Some embedded providers use seconds or a relative clock.
+    let now=stamp
+    if(received>1e12){
+      if(now>1e9&&now<1e10)now*=1000
+      if(!Number.isFinite(now)||now<1e12||now>received+2000)now=received
+    }
+    if(!Number.isFinite(now)||now<=this.seen||received-now>=5500){this.stale++;return false}
+    this.seen=now
+    this.fixes++
+    this.accuracy=Number.isFinite(c.accuracy)&&c.accuracy>=0?c.accuracy:null
+    const accuracy=this.accuracy??150
+    const point=Number.isFinite(c.latitude)&&Number.isFinite(c.longitude)&&Math.abs(c.latitude)<=90&&Math.abs(c.longitude)<=180
+      ? {lat:c.latitude,lon:c.longitude,accuracy,now}:null
+    const prev=this.last
     let kmh=Number.isFinite(c.speed)?c.speed*3.6:0
     if(kmh>395)return false
+    const coarse=accuracy>65
+    const prior=this.candidate
+    this.candidate=null
     if(kmh>=2.5){
+      // Position uncertainty is not a speed error. Confirm coarse speed twice.
+      if(coarse){
+        this.candidate={now,kmh}
+        if(!prior||now-prior.now>12000||Math.abs(prior.kmh-kmh)>Math.max(18,(now-prior.now)*.024))return false
+      }
       this.source='reported'
       this.last=point
     }else{
-      // Some browsers report zero even while positions are changing. Keep a
-      // baseline long enough for motion to exceed position uncertainty.
+      if(!point||accuracy>300)return false
       kmh=0
-      const prev=this.last
-      if(point&&prev&&now-prev.now<=10000&&now-this.time<5500){
+      if(prev&&now-prev.now<=20000){
         const dt=now-prev.now
-        if(dt<800)return false
+        if(dt<650)return false
         const dx=(point.lon-prev.lon)*Math.cos(point.lat*Math.PI/180)
         const distance=111195*Math.hypot(dx,point.lat-prev.lat)
-        const threshold=Math.max(3,.8*Math.max(point.accuracy,prev.accuracy))
+        const uncertainty=Math.max(accuracy,prev.accuracy)
+        const threshold=Math.max(3,Math.min(uncertainty*.8,40))
         if(distance>=threshold){
           kmh=distance*3600/dt
           if(kmh>395)return false
+          this.changes++
           this.last=point
+          // Confirm sparse or coarse displacements with a second segment
+          // in a consistent direction to reject location-provider jumps.
+          if(uncertainty>65||now-this.time>=5500){
+            const x=dx*111195/distance,y=(point.lat-prev.lat)*111195/distance
+            this.candidate={now,x,y}
+            if(!prior||!(prior.x*x+prior.y*y>.55)||now-prior.now>20000)kmh=0
+          }
         }else{
-          if(dt<1800 && this.source==='estimated')return false
-          if(dt>=4500)this.last=point
+          if(dt<1800&&this.source==='estimated')return false
+          if(dt>=15000||now-this.time>=5500)this.last=point
+          if(prior?.x!==undefined&&now-prior.now<=20000)this.candidate=prior
         }
       }else this.last=point
       this.source=kmh>=2.5?'estimated':'waiting'
     }
     this.time=now
     this.speed=kmh<2.5?0:kmh
+    this.peak=Math.max(this.peak,this.speed)
     return true
   }
   read(now){return this.time && now-this.time<5500?this.speed:null}

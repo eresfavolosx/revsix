@@ -12,7 +12,7 @@ Set up while parked. Keep volume low enough to hear warnings. Use automatic mode
 - Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
 - Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
 - Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect.
-- Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. The browser requests fresh positions automatically when updates stall. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
+- Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. When updates stall the app alternates location accuracy modes and restarts the watch. Coarse speed or sparse position changes need confirmation. After parking, stop the engine to review the session summary. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
 
 ## Sound design
 

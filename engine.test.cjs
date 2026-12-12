@@ -99,3 +99,31 @@ test('fast zero-speed fixes accumulate movement without trusting jumps',()=>{
   assert.ok(Math.abs(g.speed-36)<.1)
   assert.equal(g.accept({coords:{latitude:55,longitude:0,accuracy:10,speed:0},timestamp:3000}),false)
 })
+test('coarse reported speed needs confirmation and expires',()=>{
+ const g=new SpeedSensor()
+ const fix=t=>g.accept({timestamp:t,coords:{speed:15,accuracy:900}})
+ assert.equal(fix(1000),false)
+ assert.equal(fix(2000),true)
+ assert.equal(g.read(2200),54)
+ assert.equal(g.read(8000),null)
+})
+test('sparse and coarse position updates require consistent motion',()=>{
+ for(const accuracy of [5,120]){
+  const g=new SpeedSensor()
+  const fix=(timestamp,m)=>g.accept({timestamp,coords:{latitude:m/111195,longitude:0,accuracy,speed:0}})
+  fix(1000,0);fix(8000,70);fix(15000,0)
+  assert.equal(g.speed,0)
+  fix(22000,-70)
+  assert.ok(Math.abs(g.speed-36)<.01)
+  assert.equal(g.read(28000),null)
+ }
+})
+test('clock units, old fixes and frozen positions',()=>{
+ const g=new SpeedSensor(), t=1800000000000
+ const coords={accuracy:85,latitude:0,longitude:0,speed:0}
+ assert.equal(g.accept({coords,timestamp:t-12000},t),false)
+ assert.equal(g.accept({coords,timestamp:t/1000},t),true)
+ for(let i=1;i<21;i++)g.accept({coords,timestamp:i},t+i*1000)
+ assert.equal(g.peak,0)
+ assert.equal(g.changes,0)
+})

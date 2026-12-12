@@ -177,8 +177,8 @@ function startGPS(){
   let denied=false, pending=false
   function receive(pos){
     if(current!==sensor||denied)return
-    if(sensor.accept(pos))gpsError=''
-    else if(pos.coords.accuracy>65)gpsError='Low GPS accuracy. Retrying automatically.'
+    if(sensor.accept(pos,Date.now()))gpsError=''
+    else if(pos.coords.accuracy>65&&sensor.read(Date.now())===null)gpsError='Low GPS accuracy. Checking movement.'
   }
   function failed(e){
     if(current!==sensor||denied)return
@@ -190,17 +190,28 @@ function startGPS(){
     }else if(sensor.read(Date.now())===null)gpsError='No fresh location. Retrying automatically. Try phone GPS if this persists.'
   }
   const geo=navigator.geolocation
-  const options={enableHighAccuracy:true,maximumAge:0,timeout:6000}
-  try{
-    watch=geo.watchPosition(receive,failed,options)
-    retryTimer=setInterval(()=>{
-      if(denied||pending||current!==sensor||Date.now()-sensor.time<3000||!geo.getCurrentPosition)return
-      pending=true
-      try{
-        geo.getCurrentPosition(pos=>{pending=false;receive(pos)},e=>{pending=false;failed(e)},options)
-      }catch{pending=false;failed({code:2})}
-    },2000)
-  }catch{gpsError='GPS is blocked. Check your location settings.'}
+  const options={enableHighAccuracy:true,maximumAge:0,timeout:5000}
+  let started=Date.now(),alternate=false
+  function subscribe(){
+    try{
+      if(watch!==null)geo.clearWatch(watch)
+      watch=geo.watchPosition(receive,failed,options)
+    }catch{failed({code:2})}
+  }
+  subscribe()
+  if(denied)return
+  retryTimer=setInterval(()=>{
+    if(denied||current!==sensor)return
+    const now=Date.now()
+    if(now-Math.max(started,sensor.seen)>12000){started=now;subscribe()}
+    if(denied||pending||now-sensor.time<1500||!geo.getCurrentPosition)return
+    pending=true
+    alternate=!alternate
+    try{
+      geo.getCurrentPosition(pos=>{pending=false;receive(pos)},e=>{pending=false;failed(e)},
+        {...options,enableHighAccuracy:!alternate,timeout:3500})
+    }catch{pending=false;failed({code:2})}
+  },1000)
 }
 function switchMode(next){
   if(next===road || starting)return
@@ -234,9 +245,11 @@ function loop(now){
   if(road){
     const value=sensor.read(Date.now())
     speed=value??0
-    const msg=value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
+    const weak=sensor.accuracy>65&&sensor.source==='waiting'
+    const msg=weak&&value!==null?'Weak GPS':value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
     if($('gpsNotice').querySelector('span').textContent!==msg) gpsText(msg)
-    const hint=gpsError||(value!==null?(sensor.source==='waiting'?'No movement detected. If this persists on the road, try phone GPS over Bluetooth.':sensor.source==='estimated'?'Speed estimated from changes in GPS position.':'Speed reported by GPS.'):sensor.time?'Location update overdue. Retrying GPS at idle.':'Waiting for location. Speed is processed on this device.')
+    const info=sensor.fixes+' fixes · '+(sensor.accuracy===null?'unknown accuracy':'±'+Math.round(sensor.accuracy)+' m')+' · '+(sensor.seen?Math.max(0,Math.floor((Date.now()-sensor.seen)/1000))+'s ago':'no fresh data')
+    const hint=gpsError.startsWith('Location denied')||gpsError.startsWith('GPS needs')?gpsError:info+' · '+(value===null?'Retrying location':sensor.source==='waiting'?sensor.changes?'Checking motion':'No movement yet':sensor.source==='estimated'?'From positions':'From GPS speed')
     if($('hint').textContent!==hint)$('hint').textContent=hint
   }
   const brake=!road&&active('brake')
@@ -250,6 +263,7 @@ async function lockScreen(){
 }
 function stop(){
   running=false
+  const trip=sensor
   cancelAnimationFrame(frame)
   releaseAll()
   stopGPS()
@@ -262,7 +276,10 @@ function stop(){
   document.body.classList.remove('on')
   $('start').querySelector('span').textContent='Start engine'
   $('gas').disabled=$('brake').disabled=true
-  if(road){gpsText('GPS off');$('hint').textContent='While parked, start the engine and allow location access.'}
+  if(road){
+    gpsText('GPS off')
+    $('hint').textContent=trip.fixes+' fixes · '+trip.stale+' stale · '+trip.changes+' position changes · peak '+Math.round(trip.peak*(mph?.621371:1))+(mph?' mph':' km/h')
+  }
   render()
 }
 $('start').onclick=async()=>{
