@@ -4,7 +4,7 @@ firebase-debug*.log
 node_modules/
 .env*
 *.zip
-Open-Tesla-Drive.html
+Tesla-Gas.html
 __pycache__/
 .DS_Store
 staged-hosting/

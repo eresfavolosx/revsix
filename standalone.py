@@ -11,4 +11,4 @@ html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</st
 for name in ['motor.js','drive.js','app.js']:
     js=(p/name).read_text().replace("workletURL='motor.js'","workletURL=URL.createObjectURL(new Blob(["+json.dumps((p/'motor.js').read_text())+"],{type:'application/javascript'}))")
     html=html.replace(f'<script src="{name}"></script>','<script>'+js+'</script>')
-Path('Open-Tesla-Drive.html').write_text(html)
+Path('Tesla-Gas.html').write_text(html)

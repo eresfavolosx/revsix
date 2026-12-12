@@ -1,6 +1,6 @@
-# Open Tesla Drive
+# Tesla Gas
 
-RevSix is an independent engine sound simulator for a foreground browser. It uses Web Audio and works without an account, billing integration, vehicle API or backend. The gauges are for entertainment. The app has no access to the actual drivetrain, brakes or external speaker.
+Tesla Gas is an independent engine sound simulator for a foreground browser. It uses Web Audio and works without an account, billing integration, vehicle API or backend. The gauges are for entertainment. The app has no access to the actual drivetrain, brakes or external speaker.
 
 ## Try it
 
@@ -28,11 +28,20 @@ Run `node --test engine.test.cjs` with Node 22 or later. For UI smoke tests, ins
 
 ## Firebase Hosting
 
+The Firebase display name is Tesla Gas. The existing project ID remains `open-tesla-drive`. To publish the static site to this existing project from an authenticated checkout, run the following commands. No project creation or billing upgrade is required.
+
+```sh
+node --test engine.test.cjs
+npx --yes firebase-tools@15.39.0 deploy --only hosting --project open-tesla-drive
+```
+
+### Separate installations
+
 No build step or Firebase SDK is required. The following creates an isolated new project and publishes only the staged static files to its default site. Use an available project ID. Stop if project creation fails and do not deploy over another site's contents.
 
 ```sh
 npx --yes firebase-tools@15.39.0 login
-bash deploy-new.sh open-tesla-drive
+bash deploy-new.sh tesla-gas-yourname
 ```
 
 To update the same dedicated project use `npx --yes firebase-tools@15.39.0 deploy --only hosting --project YOUR_PROJECT_ID`. Do not commit credentials or Firebase CLI login state.

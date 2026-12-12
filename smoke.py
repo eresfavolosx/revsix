@@ -12,6 +12,9 @@ with sync_playwright() as pw:
           navigator.geolocation.watchPosition=(ok,err)=>{window.watchTest={ok,err};return 8};
           navigator.geolocation.clearWatch=id=>{window.cleared=(id===8)};""")
         page.goto(url)
+        assert page.title().startswith('Tesla Gas')
+        assert page.locator('.brand').text_content().strip() == 'Tesla Gas'
+        assert page.locator('#guide h2').text_content() == 'Tesla Gas'
         page.wait_for_timeout(180)
         page.screenshot(path=f'/tmp/otd{width}.png',full_page=True)
         print(width,page.evaluate('[document.body.scrollWidth,document.body.scrollHeight]'))
