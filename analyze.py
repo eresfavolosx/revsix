@@ -23,7 +23,7 @@ def loop(y):
 out={}
 for name in ['gts','turbo','r32','gt500']:
  out[name]={}
- for v,folder in zip(['v6','v7'],sys.argv[1:],strict=True):
+ for v,folder in zip(['before','exhaust'],sys.argv[1:],strict=True):
   f=Path(folder,name+'.wav')
   y=read(f)
   # Reference, idle, steady cruise, redline. Raw levels before matching.

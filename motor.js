@@ -2,6 +2,8 @@
 class EngineSynth {
   constructor(rate){
     this.rate=rate
+    this.lowPole=1-Math.exp(-2*Math.PI*760/rate)
+    this.highPole=1-Math.exp(-2*Math.PI*4400/rate)
     this.drive=[0,0,0,0,0,0]
     this.rpm=this.load=this.cut=this.burst=this.next=this.head=0
     this.delay=new Float32Array(Math.round(rate*.018))
@@ -10,7 +12,9 @@ class EngineSynth {
     this.positions=new Float64Array(16)
     this.drift=this.driftTarget=this.driftTimer=0
     this.lastHit=-1
-    this.duck=0
+    this.cabin=0
+    this.shiftClip=null
+    this.shiftIndex=-1
     this.hit=null
     this.model=-1
   }
@@ -26,17 +30,26 @@ class EngineSynth {
       this.limits=v.limits
       this.lanes=v.cars.map(c=>c.lanes)
       this.air=v.cars.map(c=>c.releases?.map(slice))
+      this.ups=v.cars.map(c=>c.up.map(slice))
+      this.downs=v.cars.map(c=>c.down.map(slice))
       this.hits=v.cars.map(c=>c.hits.map(slice))
+      this.pulls=v.cars.map(c=>c.pull.map(slice))
       this.revs=v.cars.map(c=>c.rev?slice(c.rev):null)
       return
     }
     const [rpm,,model,shift,pop,level]=v
     if(model!==this.model){
       this.blip=null
-      this.tone=this.duck=this.wall=this.envelope=this.rpm=this.load=0
-      this.boost=this.limitPhase=this.match=this.impulse=0
+      this.tone=this.wall=this.rpm=this.load=0
+      this.cabin=+!!v[10]
+      this.presence=this.bass=this.upper=0
+      // The short Turbo S revs have more air noise, the R32 much less.
+      this.edge=[.71,.26,1.08,.61][model]
+      this.shiftClip=null
+      this.boost=this.limitPhase=this.match=0
       this.release=null
       this.lastHit=-1
+      this.pullReady=true
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -55,33 +68,61 @@ class EngineSynth {
     const lifted=model===this.drive[2]&&pop!==this.drive[4]
     const hard=this.drive[1]>.48
     if(changed){
-      this.cut=down?0:model<2?.078:.135
-      this.match=down?.18:0
+      const fraction=(v[9]||this.rpm)/(this.limits?.[model]||7500)
+      const force=down?Math.min(1,Math.max(0,(fraction-.25)*3)):Math.max(v[1],this.drive[1])
+      this.shiftLength=model<2?.088:.14
+      this.cut=!down&&hard?this.shiftLength:0
+      this.match=down&&fraction>.22?.205:0
+      // Use a single take from this car at natural speed. Bring it in as
+      // torque returns on upshifts, or with the throttle blip on downshifts.
+      const clips=(down?this.downs:this.ups)?.[model]
+      if(clips&&force>.4&&this.rpm>1750&&!this.shiftClip){
+        this.shiftIndex=this.shiftIndex<0?Math.floor(Math.random()*clips.length):
+          (this.shiftIndex+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
+        this.shiftClip=clips[this.shiftIndex]
+        this.shiftPos=down?0:-Math.round(this.rate*this.shiftLength*.48)
+        this.shiftGain=force*(down?.51:model===1?.27:.52)
+      }
     }
     // Use the recorded pressure release only on a loaded Turbo S lift.
     const air=this.air?.[model]
-    if(air&&this.boost>.36&&(lifted||(changed&&!down&&hard))&&!this.drive[7]){
+    if(air&&this.boost>.36&&lifted&&!changed&&!this.drive[7]){
       this.release=air[Math.floor(Math.random()*air.length)]
       this.airPos=0
-      this.airGain=this.boost*(lifted?.28:.115)
+      this.airGain=this.boost*.15
       this.boost*=.28
     }
     if(!rpm){
       this.release=null
-      this.tone=this.wall=this.envelope=this.duck=0
+      this.tone=this.wall=this.presence=this.upper=this.bass=0
+      this.shiftClip=null
       this.rpm=this.boost=this.gain=this.match=this.cut=this.load=0
       this.delay.fill(0)
     }
+    // One brief accent per sustained pull, leaving space for the shift.
+    // Require a rising RPM crossing. GPS jitter and free revs must not fire it.
+    if(!rpm||v[1]<.32)this.pullReady=true
+    const threshold=this.limits?.[model]*(level===2?.57:.62)
+    const pulling=this.pullReady&&v[1]>.72&&this.drive[1]>.65&&!v[7]&&
+      !changed&&this.drive[0]<threshold&&rpm>=threshold&&this.match<=0
     if(!level||!rpm){this.burst=0;this.hit=null}
+    else if(pulling&&!this.hit&&this.burst<=0){
+      this.pullReady=false
+      this.pull=true
+      this.burst=.10
+      this.next=.008
+      this.strength=level===2?.78:.57
+    }
     else if((lifted||down||(changed&&(hard||v[1]>.48)))&&
             (down?Math.max(this.rpm,v[9]||0)>this.limits[model]*.335:this.rpm>2450)){
-      // Blip first, then a strong attack followed by smaller afterfires.
-      // Leave time for the transient to decay before the next ignition.
-      this.remaining=down?(level===2?4:2):changed?1:level
-      this.burst=down?.71:changed?.14:.42
-      this.next=down?.123+Math.random()*.033:.023+Math.random()*.032
-      const energy=down?Math.min(1,(v[9]||this.rpm)/this.limits[model]):0
-      this.impulse=(down?.55+1.16*energy:changed?.76:1)*[1,.88,1,.92][model]
+      // Keep the actual decay. Never stamp a fixed number of percussion
+      // hits over the downshift, or cut the engine level to make room.
+      if(!this.hit&&this.burst<=0){
+        this.pull=false
+        this.burst=.35
+        this.next=down?.17:changed?.105:.044
+        this.strength=(level===2?.32:.18)*(down?1.14:1)
+      }
     }
     this.drive=v
   }
@@ -122,11 +163,12 @@ class EngineSynth {
     return sample
   }
   fill(left,right){
-    const [rpm,load,model,,,level,limiter]=this.drive
+    const [rpm,load,model,,,,limiter,,,,cabin=false,volume=.35]=this.drive
+    const focus=this.edge*(.70+.72*volume)
     if(!this.cars||!rpm){left.fill(0);right.fill(0);return}
     const layers=this.cars[model],dt=1/this.rate
     for(let i=0;i<left.length;i++){
-      this.rpm+=(rpm-this.rpm)*dt*32
+      this.rpm+=(rpm-this.rpm)*dt*(this.cut>0?64:32)
       this.load+=(load-this.load)*dt*18
       // Slightly vary timing at steady throttle without moving the gauge.
       if((this.driftTimer-=dt)<=0){
@@ -136,8 +178,9 @@ class EngineSynth {
       this.drift+=(this.driftTarget-this.drift)*dt*12
       const f=this.rpm/this.limits[model]*(1+this.drift)
       this.match-=dt
-      const blip=this.match>0?Math.sin(Math.PI*this.match/.18):0
-      const throttle=Math.max(this.load,blip*.61)
+      const blip=this.match>0?Math.sin(Math.PI*this.match/.205):0
+      const throttle=Math.max(this.load,blip*.79)
+      this.cabin+=(+cabin-this.cabin)*dt*37
       const power=Math.max(0,Math.min(1,(throttle-.2)/.65))
       const coast=Math.max(0,1-throttle/.18)*Math.max(0,Math.min(1,(f-.15)*6))
       const lanes=this.lanes[model]
@@ -154,34 +197,34 @@ class EngineSynth {
       this.burst-=dt
       this.next-=dt
       if(this.burst>0&&this.next<=0){
-        const attacks=this.hits[model]
+        const attacks=(this.pull?this.pulls:this.hits)[model]
         const previous=this.lastHit
         this.lastHit=previous<0?Math.floor(Math.random()*attacks.length):
           (previous+1+Math.floor(Math.random()*(attacks.length-1)))%attacks.length
         this.hit=attacks[this.lastHit]
         this.cursor=0
-        this.pitch=.76+Math.random()*.24
-        this.strength=(level===2?1.58:.92)*this.impulse*(.86+.14*Math.random())
-        this.impulse*=.69+.13*Math.random()
-        this.next=.123+Math.random()*.059
-        if(--this.remaining===0)this.burst=0
+        this.burst=0
       }
       let pop=0
       if(this.hit){
-        pop=this.interpolate(this.hit,this.cursor)*this.strength*Math.min(1,Math.max(0,(.093-this.cursor*dt)/.028))
-        this.cursor+=this.pitch
+        pop=this.hit[this.cursor++]*this.strength
         if(this.cursor>=this.hit.length)this.hit=null
       }
-      // Pulse the cut at the limiter. Avoid a fixed tone or a hard gate.
+      // The pitch drop and recorded torque return carry the shift. No
+      // hard gate on shifts or redline, and no sidechain gain reduction.
       this.limitPhase=limiter?(this.limitPhase+dt*(model<2?12:9))%1:0
-      const target=(.55+.33*f+.64*throttle-.075*coast)*
-        (this.cut>0?.36:limiter&&this.limitPhase<.33?.48:1)
-      this.gain+=(target-this.gain)*dt*94
-      const bright=.045+.53*throttle
+      const gap=this.cut>0?Math.sin(Math.PI*this.cut/this.shiftLength):0
+      const target=(.81+.17*f+.27*this.load)*(1-.13*gap-.09*Math.sin(Math.PI*this.limitPhase)**2)
+      this.gain+=(target-this.gain)*dt*(this.gain<.3?54:16)
       this.tone+=(engine-this.tone)*Math.min(1,(5000+f*7000+throttle*12100)*dt)
-      let dry=(this.tone+(engine-this.tone)*bright)*this.gain
-      if(this.spools[model]&&this.boost>.12){
-        dry+=this.read(this.spools[model],layers.length,.76+.41*this.boost)*.078*(this.boost-.12)
+      const dark=(this.tone-engine)*(.955-.53*throttle)
+      let dry=(engine+dark*this.cabin)*this.gain
+      if(this.shiftClip){
+        if(this.shiftPos>=0)dry+=this.shiftClip[this.shiftPos]*this.shiftGain
+        if(++this.shiftPos>=this.shiftClip.length)this.shiftClip=null
+      }
+      if(this.cabin>.001&&this.spools[model]&&this.boost>.12){
+        dry+=this.read(this.spools[model],layers.length,.76+.41*this.boost)*.078*(this.boost-.12)*this.cabin
       }
       if(this.release){
         dry+=this.release[this.airPos++]*this.airGain
@@ -192,13 +235,24 @@ class EngineSynth {
         const weight=this.drive[7]?Math.min(1,leftInClip/.13):0
         this.blend+=(weight-this.blend)*dt*60
         const mix=Math.min(this.blend,leftInClip/.025)
-        dry+=(this.blip[this.blipPos++]*1.22-dry)*mix
+        dry+=(this.blip[this.blipPos++]*1.06-dry)*mix
         if(this.blipPos>=this.blip.length||(!this.drive[7]&&this.blend<.001))this.blip=null
       }
-      // Give each attack room without changing the master volume.
-      const reduction=Math.min(.34,Math.abs(pop)*1.15)
-      this.duck+=(reduction-this.duck)*Math.min(1,dt*(reduction>this.duck?1800:32))
-      dry=dry*(1-this.duck)+pop
+      dry+=pop
+      // Lift the recording's upper midrange under load. The control follows
+      // throttle and the volume slider, never instantaneous signal peaks.
+      // Keep low frequencies in check and leave the source preview alone.
+      this.bass+=(dry-this.bass)*this.lowPole
+      this.upper+=(dry-this.upper)*this.highPole
+      const aim=focus*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
+      this.presence+=(aim-this.presence)*dt*16
+      dry+=this.presence*(this.upper-this.bass-.08*this.bass)
+      // Exhaust is a centred, dry recording. The only output protection
+      // here is a memoryless soft knee that cannot pump between hits.
+      if(this.cabin<.0001){
+        left[i]=right[i]=this.limit(dry)
+        continue
+      }
       // Damped, asymmetric early reflections. Keep direct sound centred
       // and use short decorrelated taps rather than one wide delayed copy.
       this.wall+=(dry-this.wall)*Math.min(.95,dt*11900)
@@ -208,12 +262,8 @@ class EngineSynth {
       const centre=dry+.085*ring[(h-t[2])%n]
       const l=centre+.14*ring[(h-t[0])%n]-.065*ring[(h-t[4])%n]
       const r=centre+.13*ring[(h-t[1])%n]-.055*ring[(h-t[3])%n]
-      // Linked peak detector, fast attack, slow recovery, bounded soft knee.
-      const peak=Math.max(Math.abs(l),Math.abs(r))
-      this.envelope+=(peak-this.envelope)*dt*(peak>this.envelope?780:10)
-      const gain=1/Math.sqrt(1+1.25*Math.max(0,this.envelope-.53))
-      left[i]=this.limit(l*gain)
-      right[i]=this.limit(r*gain)
+      left[i]=this.limit(dry+(l-dry)*this.cabin)
+      right[i]=this.limit(dry+(r-dry)*this.cabin)
     }
   }
   limit(x){

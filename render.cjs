@@ -15,12 +15,16 @@ for(const [id,name] of ['gts','turbo','r32','gt500'].entries()){
   let seed=20261212
   Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const motor=new Synth(rate),drive=new Drive(id)
+  if(process.env.CRACKLE)drive.crackle=Number(process.env.CRACKLE)
   motor.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
   const l=new Float32Array(800),r=new Float32Array(800),blocks=[],log=[]
   function play(seconds,gas=false,brake=false,gps=null){
     for(let i=0;i<seconds*60;i++){
       const frame=drive.step(1/60,gas,brake,false,gps)
       log.push([blocks.length/60,drive.speed,drive.gear+1,...frame.slice(0,2)])
+      frame[10]=process.env.MIX==='cabin'
+      // Output remains at unity for peak analysis. Match the in-app tone.
+      frame[11]=Number(process.env.VOLUME??35)/100
       motor.set(frame)
       motor.fill(l,r)
       const block=new Float32Array(1600)
@@ -42,7 +46,6 @@ for(const [id,name] of ['gts','turbo','r32','gt500'].entries()){
   play(4,false,true)
   // Separate closed-throttle 3→2→1 trial at the same road speeds for
   // every car. Keep it after the 29-second main drive for easy A/B edits.
-  drive.crackle=2
   drive.shiftBy(1)
   play(3,false,false,85)
   play(.5)

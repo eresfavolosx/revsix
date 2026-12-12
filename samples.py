@@ -3,7 +3,7 @@ import sys,subprocess,json,base64,tempfile
 from pathlib import Path
 import numpy as np
 
-from scipy.signal import fftconvolve, correlate, find_peaks, butter, sosfiltfilt
+from scipy.signal import correlate, find_peaks, butter, sosfiltfilt
 from scipy.ndimage import uniform_filter1d
 
 # Each entry gives the start time, duration, and a trace of a strong exhaust
@@ -55,7 +55,7 @@ takes=[
  ]]
 # Fraction of redline : take index. Cruise, acceleration, engine braking.
 lanes=[
- [[(0.11,0),(.21,1),(.39,6),(.74,4)],[(.11,0),(.26,2),(.44,3),(.65,4),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
+ [[(0.11,0),(.21,1),(.39,6),(.74,4)],[(.11,0),(.26,2),(.44,3),(.68,6),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
  [[(.11,0),(.29,1),(.50,7),(.79,3)],[(.11,0),(.29,5),(.46,2),(.68,3),(.89,4)],[(.11,0),(.28,6),(.52,8),(.8,4)]],
  [[(.11,0),(.22,1),(.34,2),(.60,3),(.85,9)],[(.11,0),(.2,1),(.37,2),(.57,7),(.74,5),(.93,6)],[(.11,0),(.28,8),(.52,3),(.84,4)]],
  [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]]
@@ -63,9 +63,31 @@ lanes=[
 previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02)]
 redline=[375,360,400,6250/15]
 blips={0:(.23,1.51),1:(.43,1.95),2:(4.66,4.44),3:(.61,2.45)}
-# Use short attacks from each vehicle only. These are effects, not verified backfires.
-attacks=[(15.9517,32.4037,23.2419,47.0188),(7.204,9.2979,9.6961,11.9821),
-         (15.4802,18.5649,18.1978,19.0549),(20.406,22.4804,28.6962,27.2951)]
+# Contiguous sections of the same car, in seconds. Each row contains
+# a real rev tail, an upshift or a throttle return, and a rev-match attack.
+# R32 and Turbo S are free revs, not documented on-road gear changes.
+tails=[
+ [(30.87,.38),(32.42,.38),(34.03,.36)],
+ [(7.55,.26),(9.82,.28),(12.55,.29)],
+ [(17.82,.28),(18.59,.33),(19.12,.35)],
+ [(20.25,.46),(22.85,.41),(27.37,.39)]]
+# Short pressure pulses for a hard pull. Keep their recorded pitch and
+# decay. These are part of the exhaust demos, not isolated misfire stems.
+pulls=[
+ [(30.903,.122),(32.457,.116),(34.033,.102)],
+ [(7.56,.105),(9.846,.116),(12.589,.116)],
+ [(17.843,.12),(18.709,.135),(18.735,.115)],
+ [(20.329,.138),(22.933,.127),(27.603,.13)]]
+upshifts=[
+ [(40.41,.27),(42.43,.26),(43.97,.26)],
+ [(7.59,.34),(9.97,.34),(12.76,.34)],
+ [(16.90,.21),(17.54,.21),(18.31,.23)],
+ [(36.09,.32),(37.30,.28),(38.25,.26)]]
+downshifts=[
+ [(30.24,.26),(31.77,.28),(33.42,.25)],
+ [(7.05,.24),(9.22,.25),(11.95,.26)],
+ [(16.82,.25),(17.48,.27),(18.26,.28)],
+ [(19.42,.29),(22.22,.31),(26.70,.3)]]
 rate=44100
 parts=[]
 def append(y):
@@ -112,22 +134,24 @@ def layer(t,d,trace,mult):
     clock=np.cumsum(hz)
     anchor=hz.mean()*mult/redline[i]
     y=np.interp(np.linspace(clock[0],clock[-1],len(y)),clock,y)
-    # Leave a little of the pulse envelope in the sound. Band-limit before
-    # upward transposition to keep hiss and aliased energy out of the cabin.
+    # The Turbo S free revs include a loud broadband air release. Keep
+    # the full sound in the original and shift takes, tame it in loops
+    # so the pressure release does not repeat throughout acceleration.
     if i==1 and t>=7:
-        # The Turbo S was recorded during short free revs. Keep the
-        # sustained harmonics, separate the broadband valve noise.
-        body=sosfiltfilt(butter(3,620,fs=rate,output='sos'),y)
-        y=body+.15*(y-body)
-    if i==3 and t>=34:
-        # The Shelby pass has wind and tyre noise above the exhaust order.
-        bass=sosfiltfilt(butter(3,1.63*hz.mean(),fs=rate,output='sos'),y)
-        y=bass+.62*(y-bass)
-    if i==2:
-        y+=1.35*sosfiltfilt(butter(2,470,fs=rate,btype="high",output="sos"),y)
-    y=sosfiltfilt(butter(4,[32,7200 if i!=1 else 3200],fs=rate,btype='band',output='sos'),y)
+        # Retain recorded harmonics of the tracked exhaust order while
+        # attenuating broadband noise between them. No generated tones.
+        bins=np.fft.rfftfreq(len(y),1/rate)
+        order=anchor*redline[i]
+        distance=np.abs(bins-np.rint(bins/order)*order)
+        mask=np.exp(-.5*(distance/(10+bins*.008))**2)
+        y=np.fft.irfft(np.fft.rfft(y)*(.42+.58*mask)/(1+(bins/1120)**1.35),n=len(y))
+    # Band-limit for the worklet's maximum upward playback rate.
+    y=sosfiltfilt(butter(5,8700,fs=rate,output='sos'),y)
     env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,min(4900,len(y)//4))))
-    y/=np.maximum(env,env.mean()*.48)**.88
+    y/=np.maximum(env,env.mean()*.55)**.60
+    if i==1 and t>=7:
+        short=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,1600)))
+        y/=np.maximum(short,short.mean()*.65)**.65
     loop=normalize(y)
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
@@ -161,26 +185,20 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         assert offset+length<=duration
         car['rev']=[start+offset,length]
     cars.append(car)
-    car["hits"]=[]
-    # A sparse, decaying reflection response. It only colours the recorded
-    # transient, never plays by itself. Vary the delays for each exhaust.
-    rng=np.random.default_rng(901+i)
-    ir=np.zeros(round(.135*rate))
-    taps=rng.integers(round(.009*rate),len(ir),1200)
-    ir[taps]=rng.normal(size=len(taps))*np.exp(-taps/(rate*.044))
-    ir*=.78/np.linalg.norm(ir)
-    ir[0]=1
-    for t in attacks[i]:
-        source=clip(t-.004,.15)
-        snap=sosfiltfilt(butter(2,[630,5400],fs=rate,btype='band',output='sos'),source)
-        body=sosfiltfilt(butter(2,[95,580],fs=rate,btype='band',output='sos'),source)
-        clock=np.arange(len(source))/rate
-        y=normalize(snap)*np.exp(-clock/.021)+normalize(body)*np.exp(-clock/.048)
-        y=fftconvolve(y,ir)[:len(y)]
-        y[:95]*=np.linspace(0,1,95)
-        y[-440:]*=np.linspace(1,0,440)
-        y*=.91/np.max(abs(y))
-        car["hits"].append(append(y))
+    def excerpts(windows,fade=.024):
+        parts=[]
+        for t,d in windows:
+            y=normalize(clip(t,d))
+            # Preserve the original pulse sequence and relative amplitudes.
+            n=round(fade*rate)
+            y[:n]*=np.sin(np.linspace(0,np.pi/2,n))**2
+            y[-3*n:]*=np.cos(np.linspace(0,np.pi/2,3*n))**2
+            parts.append(append(y))
+        return parts
+    car['hits']=excerpts(tails[i])
+    car['pull']=excerpts(pulls[i],.008)
+    car['up']=excerpts(upshifts[i])
+    car['down']=excerpts(downshifts[i])
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)

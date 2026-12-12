@@ -16,13 +16,13 @@ test('every car has a recorded preview and three or more distinct layers',()=>{
  }
 })
 for(const [id,profile] of profiles.entries()){
- test(profile.name+' idle, rev, shift, coast, stop and stereo rendering',()=>{
+ test(profile.name+' idle, rev, shift, coast, stop and cabin stereo rendering',()=>{
   let sim=new Drive(id), motor=new EngineSynth(48000)
   motor.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
   let l=new Float32Array(800),r=new Float32Array(800), power=0,difference=0
   function run(frames,gas=false,brake=false,rev=false){
    for(let i=0;i<frames;i++){
-    motor.set(sim.step(1/60,gas,brake,rev))
+    motor.set([...sim.step(1/60,gas,brake,rev),true])
     motor.fill(l,r)
     assert.ok(sim.rpm<=profile.limit)
     for(let j=0;j<l.length;j++){
@@ -232,7 +232,7 @@ test('every driving take is routed and the RPM maps are ordered',()=>{
     assert.equal(used.size,car.layers.length)
   }
 })
-test('manual downshift blips before two Sport or four Race attacks, Off stays clean',()=>{
+test('manual downshift rev-matches before a single recorded tail, Off stays clean',()=>{
   for(const [id,profile] of profiles.entries())for(const level of [0,1,2]){
     const m=new EngineSynth(48000),d=new Drive(id)
     m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
@@ -256,7 +256,7 @@ test('manual downshift blips before two Sport or four Race attacks, Off stays cl
       if(n===4)assert.ok(m.match>0)
       if(previous!==m.lastHit){events.push(n);previous=m.lastHit}
     }
-    assert.equal(events.length,level*2)
+    assert.equal(events.length,level?1:0)
     if(level)assert.ok(events[0]>=12)
   }
 })
@@ -325,4 +325,95 @@ test('light cruise upshifts do not trigger a bang or turbo release',()=>{
   m.set([3450,.19,1,1,0,2,false,false,4,3450])
   assert.equal(m.release,null)
   assert.ok(m.burst<=0)
+})
+
+test('Exhaust starts dry and does not inherit the old crackle effect',()=>{
+  for(const [id,c] of bank.cars.entries()){
+    assert.equal(new Drive(id).crackle,1)
+    const m=new EngineSynth(48000)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+    const l=new Float32Array(24000),r=l.slice()
+    m.set([4400,.85,id,0,0,0,false,false,1,4400])
+    m.fill(l,r)
+    assert.deepEqual(l,r)
+    assert.ok(l.some(x=>Math.abs(x)>.1))
+    assert.ok(c.up.length>=3 && c.down.length>=3)
+    m.set([3300,.9,id,1,0,0,false,false,2,3300])
+    assert.ok(m.ups[id].includes(m.shiftClip))
+    const gain=m.gain
+    for(let i=0;i<25;i++){
+      m.fill(l.subarray(0,480),r.subarray(0,480))
+      assert.ok(m.gain>gain*.83)
+    }
+    m.fill(l,r)
+    m.set([4900,.1,id,2,1,0,false,false,1,4900])
+    assert.ok(m.downs[id].includes(m.shiftClip))
+    assert.equal(m.hit,null)
+    assert.equal(m.burst,0)
+    m.set([0,0,id,0,0,0])
+    assert.equal(m.shiftClip,null)
+  }
+})
+test('upper harmonics gain presence at higher levels without exceeding the output ceiling',()=>{
+  const random=Math.random
+  try{
+    for(const id of [0,1,2,3]){
+      const measure=volume=>{
+        Math.random=()=>.41
+        const m=new EngineSynth(48000)
+        m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+        m.set([profiles[id].limit*.79,1,id,0,0,0,false,false,1,0,false,volume])
+        const l=new Float32Array(48000),r=l.slice()
+        m.fill(l,r)
+        let diff=0,power=0
+        for(let i=12000;i<l.length;i++){
+          assert.ok(Math.abs(l[i])<=.876)
+          diff+=(l[i]-l[i-1])**2
+          power+=l[i]**2
+        }
+        return diff/power
+      }
+      assert.ok(measure(1)>measure(.2))
+    }
+  }finally{Math.random=random}
+})
+test('one recorded pop on a hard pull, none with Crackle off, parked revs or light load',()=>{
+  for(const [id,profile] of profiles.entries()){
+    for(const [level,load,parked] of [[1,1,false],[2,1,false],[0,1,false],[2,.4,false],[2,1,true]]){
+      const m=new EngineSynth(48000)
+      m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+      const l=new Float32Array(480),r=l.slice()
+      let events=0,last=-1
+      for(let k=0;k<220;k++){
+        const fraction=.35+.47*(k%110)/110
+        m.set([profile.limit*fraction,load,id,0,0,level,false,parked,1,0])
+        m.fill(l,r)
+        if(last!==m.lastHit){
+          assert.ok(m.pulls[id].includes(m.hit))
+          events++
+          last=m.lastHit
+        }
+      }
+      assert.equal(events,level&&load>.7&&!parked?1:0)
+    }
+  }
+})
+test('GPS acceleration holds load between fixes, settles on cruise and expires on silence',()=>{
+  const g=new SpeedSensor(),d=new Drive()
+  const fix=(t,v)=>g.accept({timestamp:t,coords:{speed:v,accuracy:5,latitude:18,longitude:-66}})
+  for(let i=1;i<=5;i++){
+    fix(1000*i,4*(i-1))
+    for(let j=0;j<60;j++){
+      const t=i*1000+1000*j/60
+      d.step(1/60,false,false,false,g.read(t),g.acceleration(t))
+      if(i>=3)assert.ok(d.load>.95)
+    }
+  }
+  assert.equal(d.pop,0)
+  assert.equal(g.acceleration(7000),0)
+  fix(6000,16)
+  assert.equal(g.acceleration(6200),0)
+  fix(7000,12)
+  assert.ok(g.acceleration(7600)<0)
+  assert.equal(g.acceleration(14000),0)
 })

@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 before,after,out=map(Path,sys.argv[1:4])
-versions=[('v6',before),('v7',after)]
+versions=[('before',before),('exhaust',after)]
 if len(sys.argv)>4:
-    versions.append(('v8',Path(sys.argv[4])))
+    versions.append(('cabin',Path(sys.argv[4])))
 out.mkdir(exist_ok=True,parents=True)
 root=Path(__file__).parent
 credits=(root/'SOUND.md').read_text()

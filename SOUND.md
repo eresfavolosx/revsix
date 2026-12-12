@@ -15,13 +15,23 @@ The recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by
 
 Play recording preserves source timing. The excerpts are trimmed, converted to mono, high-pass filtered, adjusted for level and faded. The bank is encoded at 44.1 kHz and 160 kbps MP3. Re-encoding cannot restore detail lost in the source.
 
-Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. A lower throttle setting softens upper harmonics. The optional crackle effect uses short, edited transients from the selected recording. Their physical cause is unverified. Switch crackle off to hear the driving layers alone.
+Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
+
+## Audio 9
+
+Exhaust bypasses the cabin filter, reflections and stereo virtual rear processor. A parallel 760–4,400 Hz band gives the driving sound more presence as throttle and volume rise. A soft peak limiter acts on individual samples. The engine no longer ducks for crackles. Cabin adds damped reflections and optionally the stereo HRTF path, which still has its own peak protection. Discrete rear channels remain available to both mixes.
+
+The GTS power map uses a clearer running take through the midrange. For the Turbo S, the builder attenuates broadband air noise between recorded exhaust harmonics in the loops. Its release and source preview keep the original air sound. The R32 source has relatively little high-frequency detail.
+
+Loaded upshifts use a short torque cut followed by a recording at source speed. Downshifts pair a rev match with a throttle attack. The R32 and Turbo S use free-rev excerpts as cues. The recordings do not establish actual gearbox timing. Sport and Race add one short recorded accent per sustained hard pull and longer, unbroken rev tails on lifts and eligible shifts. The transients are from each car's own demonstration. They are not verified isolated backfires. Off disables the extra accents. See `samples.py` for every cut.
+
+GPS drive estimates load from speed differences across accepted fixes and holds it briefly between updates. It fades the estimate when fixes stop. This avoids repeated false throttle lifts from the speed gauge settling. No pedal data is available.
 
 ## Rebuild
 
 Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus`. The script lists all cut times and generates sounds.js.
 
-## Audio 7
+## Historical measurements for Audio 7
 
 The builder follows a hand-annotated exhaust order through each excerpt. A local phase estimate refines the pitch contour before variable-rate resampling. Each layer selects five alternate restart points by normalized waveform correlation. The worklet uses cubic interpolation, smooth crossfades with correlation-dependent gain, and slow timing variation. Difficult cuts can have low correlation. The calibration is estimated, and several notes require substantial transposition.
 
@@ -42,7 +52,7 @@ The v6 comparison uses commit `22a0898`. The 37.7-second stereo renders run at 4
 
 Repetition is the maximum correlation of mean-centred log power across six bands at lags of 0.25–1.5 s during that cruise. Lower similarity can reflect different noise or shift timing. This small test is not a realism score. Dominant Hz is the median strongest 35–750 Hz spectral peak, which can jump between harmonics. For example, the Turbo S cruise peak varied more in v7. The reference recordings contain unsynchronized revs and no verified RPM trace. No in-car listening or physical GPS validation is implied. See the comparison commands in README.md.
 
-## Audio 8
+## Historical measurements for Audio 8
 
 The engine and source bank are unchanged from v7. The new output stage routes recording previews and engine audio through the same path. Rear uses channels 3 and 4 on quad or 5 and 6 on 5.1, counted from one, in [Web Audio speaker order](https://www.w3.org/TR/webaudio-1.0/#ChannelOrdering). Direct stereo uses the front pair. Stereo fallback positions two HRTF sources behind the default listener. Browser filters vary, and speakers can weaken the illusion. Only the operating system and vehicle decide which physical speakers reproduce the stream.
 

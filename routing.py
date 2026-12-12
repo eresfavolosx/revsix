@@ -10,6 +10,11 @@ with sync_playwright() as pw:
     page.click('#listen')
     page.locator('#listen',has_text='Stop recording').wait_for()
     page.click('#help')
+    dry=page.inner_text('#route')
+    assert dry in ['Direct stereo','Quad · rear pair','5.1 · surround pair','Stereo only']
+    page.click('#guide form button')
+    page.click('#cabin')
+    page.click('#help')
     route=page.inner_text('#route')
     print('Active route',route)
     assert route in ['Stereo · virtual rear','Quad · rear pair','5.1 · surround pair']

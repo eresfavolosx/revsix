@@ -8,7 +8,7 @@ const profiles = [
 class Drive {
   constructor(model=0) {
     this.twist=this.velocity=this.torque=this.match=0
-    this.previousGear=0
+    this.previousGear=this.engage=0
     this.intent=this.steady=this.kick=0
     this.manual=false
     this.crackle=1
@@ -37,7 +37,7 @@ class Drive {
     this.velocity=e*(v*c-(decay*v+w*w*x)*s)
     return this.twist
   }
-  step(dt,gas,brake,rev,gps=null) {
+  step(dt,gas,brake,rev,gps=null,measuredAccel=null) {
     const car=profiles[this.model], before=this.speed
     this.age+=dt
     this.lock-=dt
@@ -50,7 +50,7 @@ class Drive {
     // A one-km/h GPS correction arrives in one frame. Attenuate small
     // residuals for throttle and gear decisions only, never for the gauge.
     const confidence=gps===null?1:Math.min(1,Math.abs(gps-before)/4)
-    const accel=(speed-before)/dt*confidence*confidence
+    const accel=measuredAccel??((speed-before)/dt*confidence*confidence)
     const power=gps===null?+gas:Math.min(1,Math.max(0,accel/14+(speed>2?.19:0)))
     const blip=rev && speed<1 && !gas && !brake
     const demand=blip?1:power
@@ -85,7 +85,13 @@ class Drive {
     }
     const direction=Math.sign(this.gear-this.previousGear)
     this.previousGear=this.gear
-    if(direction)this.match=direction<0&&speed>10?.19:0
+    // Loaded shifts snap into the next ratio. Leave light-throttle
+    // changes smooth, and rev-match on the way down.
+    if(direction){
+      this.match=direction<0&&speed>10?.19:0
+      this.engage=direction>0&&this.load>.48?(this.model<2?.115:.165):0
+    }
+    this.engage=Math.max(0,this.engage-dt)
     this.match=Math.max(0,this.match-dt)
     const matched=speed/car.gears[this.gear]*car.limit
     const blipRPM=Math.min(360,matched*.095)*Math.sin(Math.PI*this.match/.19)
@@ -93,7 +99,7 @@ class Drive {
     const flare=1150*Math.exp(-(((this.age-.29)/.2)**2))
     const target=blip?car.limit*.985:Math.max(car.idle+flare+Math.sin(17*this.age)*15,
       matched+blipRPM+power*Math.max(0,1800-speed*56))
-    this.rpm+=(Math.min(car.limit,target+rebound)-this.rpm)*(1-Math.exp(-dt*(blip?3.8:this.lock>.05?18:7)))
+    this.rpm+=(Math.min(car.limit,target+rebound)-this.rpm)*(1-Math.exp(-dt*(blip?3.8:this.engage>0?(this.model<2?35:23):this.lock>.05?18:7)))
     this.rpm=Math.min(car.limit,this.rpm)
     return [this.rpm,this.load,this.model,this.shift,this.pop,this.crackle,this.rpm>=car.limit*.985 && power>.7,blip,this.gear,matched]
   }
@@ -104,6 +110,7 @@ class SpeedSensor {
     this.speed=this.time=this.seen=this.fixes=this.changes=this.peak=this.stale=0
     this.expiry=5500
     this.interval=0
+    this.accel=this.hold=this.loadTime=this.loadSpeed=0
     this.lastStamp=null
     this.source='waiting'
     this.accuracy=null
@@ -180,10 +187,26 @@ class SpeedSensor {
     const stable=kmh>=2.5&&this.speed>=2.5&&gap>=4500&&gap<=12000
     this.expiry=stable&&Math.abs(gap-this.interval)<1500?Math.min(13500,gap+1500):5500
     this.interval=stable?gap:0
+    // Estimate load from successive fixes. The display eases towards
+    // each speed sample and its derivative falls to zero between updates.
+    // Accumulate high-rate fixes before differentiating. Ignore a small
+    // speed wobble and avoid extrapolating from sparse or stale fixes.
+    const elapsed=now-this.loadTime
+    if(!this.loadTime||elapsed>=550){
+      const delta=kmh-this.loadSpeed
+      this.accel=this.loadTime&&elapsed<=3000&&Math.abs(delta)>1.5?delta*1000/elapsed:0
+      this.hold=Math.min(2300,elapsed*1.23)
+      this.loadTime=now
+      this.loadSpeed=kmh
+    }
     this.time=now
     this.speed=kmh<2.5?0:kmh
     this.peak=Math.max(this.peak,this.speed)
     return true
+  }
+  acceleration(now){
+    if(this.read(now)===null)return 0
+    return this.accel*Math.max(0,Math.min(1,1-(now-this.time-this.hold)/420))
   }
   read(now){return this.time && now>=this.time-2000&&now-this.time<this.expiry?this.speed:null}
 }

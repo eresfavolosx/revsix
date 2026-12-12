@@ -133,7 +133,7 @@ main{gap:9px}.studio{width:min(92%,40vh)}.readout strong{font-size:clamp(30px,4.
 header{min-height:9vh}main{padding-top:2vh}.studio{margin:0 auto 1vh;width:min(100%,72vh)}.tray{margin-top:1.5vh}.shell{padding-bottom:1vh}.hint{margin-bottom:1vh}
 }
 
-#listen{margin:0 auto 8px;color:#fff;background:#242528;border:1px solid #434449;font-size:14px;padding:9px 19px;border-radius:22px}
+#listen{margin:0;color:#fff;background:#242528;border:1px solid #434449;font-size:14px;padding:9px 19px;border-radius:22px}
 #listen:hover{border-color:var(--accent)}
 .on #listen{display:none}
 
@@ -147,3 +147,12 @@ h1.long{font-size:min(4.8vw,8vh,76px)}
 @media(max-height:650px){.models button{height:37px}}
 .placement{display:flex;align-items:center;gap:14px;margin-top:10px;font-size:14px}
 .placement select{font:inherit;color:white;background:#28292d;border:1px solid #56565b;padding:12px 8px;border-radius:9px}
+
+.soundbar,.mix{display:flex;align-items:center;justify-content:center}
+.soundbar{margin-bottom:8px;gap:12px}
+.mix{background:#17181b;border:1px solid #37383d;padding:3px;border-radius:22px}
+.mix button{padding:7px 16px;font-size:14px;border-radius:19px;color:#b2b4b9}
+.mix button[aria-pressed=true]{background:#393a3e;color:white}
+.mix button[aria-pressed=true]::before{content:"";flex:none;width:6px;height:6px;background:#ff5d4e;border-radius:50%}
+@media(max-width:420px){.soundbar{gap:6px}.mix button,#listen{font-size:13px;padding:9px 10px}}
+@media(max-width:355px){.mix button,#listen{font-size:12px;padding:9px 6px}}

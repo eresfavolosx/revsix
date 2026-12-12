@@ -17,7 +17,7 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <p>Start low. Switch between versions during playback to keep your place. All drives use the same inputs and are matched to −17 LUFS. Gear timing varies. Use headphones to judge the virtual rear mix.</p>
 <nav id="cars" aria-label="Car"></nav>
 <section id="takes" aria-label="Recording">
-<button data-key="v6">A · Before</button><button data-key="v7">B · Direct</button><button data-key="v8">C · Virtual rear</button><button data-key="ref">Original recording</button>
+<button data-key="before">A · Before</button><button data-key="exhaust">B · Exhaust</button><button data-key="cabin">C · Cabin</button><button data-key="ref">Original recording</button>
 </section>
 <audio controls preload="auto" id="sound"></audio>
 <p id="now" aria-live="polite"></p>
@@ -26,7 +26,7 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <button data-time="0">Start &amp; idle</button><button data-time="1.9">Auto pull</button>
 <button data-time="6.6">Lift</button><button data-time="10.8">Cruise</button>
 <button data-time="13.7">Brake &amp; downshift</button><button data-time="19">Manual redline</button>
-<button data-time="31.7">Race · 3 → 2 → 1</button>
+<button data-time="31.7">Downshift · 3 → 2 → 1</button>
 </section>
 <footer>The original is a separate excerpt at source speed. It has its own level and timing. Jump buttons return to the selected drive.
 <p id="source"></p>Trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
@@ -34,8 +34,8 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <script>
 const tracks=/*RECORDINGS*/[]
 const $=id=>document.getElementById(id),sound=$('sound')
-let car=0,key=tracks[0]?.v8?'v8':'v7',drive=key,position=0
-if(!tracks[0]?.v8)document.querySelector('[data-key=v8]').remove()
+let car=0,key='exhaust',drive=key,position=0
+if(!tracks[0]?.cabin)document.querySelector('[data-key=cabin]').remove()
 function load(next,seek,play){
   key=next
   if(key!=='ref')drive=key
@@ -44,7 +44,7 @@ function load(next,seek,play){
   sound.currentTime=seek
   for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
   for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
-  $('now').textContent=t.title+' · '+({v6:'Version 6',v7:'New engine · direct stereo',v8:'New engine · virtual rear',ref:'Original excerpt'})[key]
+  $('now').textContent=t.title+' · '+({before:'Audio 8 · virtual rear',exhaust:'Audio 9 · Exhaust · Sport',cabin:'Audio 9 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
   const link=document.createElement('a')
   link.href=t.credit[1]
   link.textContent=t.credit[0]

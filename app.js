@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=8'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=9'
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -88,7 +88,8 @@ function exhaustOutput(context,channels=context.destination.maxChannelCount){
     }catch{/* Keep the direct path on legacy Web Audio implementations. */}
   }
   rear.connect(destination)
-  function selectRear(enabled,initial=false){
+  function selectRear(enabled,initial=false,allowVirtual=true){
+    if(!allowVirtual&&route==='Stereo · virtual rear')enabled=false
     const active=enabled&&route!=='Stereo only'
     function set(gain,value){
       if(initial)gain.value=value
@@ -101,11 +102,22 @@ function exhaustOutput(context,channels=context.destination.maxChannelCount){
   return {input,selectRear}
 }
 let output
+let cabin=get('mix')==='cabin'
 const placement=$('placement')
 placement.value=get('placement')==='direct'?'direct':'rear'
 function setPlacement(initial){
-  if(output)$('route').textContent=output.selectRear(placement.value==='rear',initial)
+  $('exhaust').setAttribute('aria-pressed',!cabin)
+  $('cabin').setAttribute('aria-pressed',cabin)
+  if(output)$('route').textContent=output.selectRear(placement.value==='rear',initial,cabin)
 }
+function chooseMix(next){
+  cabin=next
+  save('mix',cabin?'cabin':'exhaust')
+  setPlacement(false)
+}
+$('exhaust').onclick=()=>chooseMix(false)
+$('cabin').onclick=()=>chooseMix(true)
+setPlacement(true)
 placement.onchange=()=>{save('placement',placement.value);setPlacement(false)}
 
 function stopPreview(){
@@ -243,7 +255,7 @@ function tuning(){
   $('auto').setAttribute('aria-pressed',!drive.manual)
   $('up').hidden=$('down').hidden=!drive.manual
   $('pops').querySelector('span').textContent=['Off','Sport','Race'][drive.crackle]
-  save('crackle',drive.crackle)
+  save('overrun',drive.crackle)
   render()
 }
 $('manual').onclick=()=>{drive.manual=true;tuning()}
@@ -378,7 +390,10 @@ function loop(now){
     if($('hint').textContent!==hint)$('hint').textContent=hint
   }
   const brake=!road&&active('brake')
-  node.send(drive.step(dt,!road&&active('gas')&&!brake,brake,active('rev')&&!speed,speed))
+  const audioFrame=drive.step(dt,!road&&active('gas')&&!brake,brake,active('rev')&&!speed,speed,road?sensor.acceleration(Date.now()):null)
+  audioFrame[10]=cabin
+  audioFrame[11]=Number(volume.value)/100
+  node.send(audioFrame)
   render()
   frame=requestAnimationFrame(loop)
 }
@@ -436,6 +451,8 @@ $('expand').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
   catch{$('expand').hidden=true}
 }
-drive.crackle=Number(get('crackle')??1)
+// Default to Sport. Keep an explicit choice, including Off, across visits.
+const overrun=get('overrun')
+if(['0','1','2'].includes(overrun))drive.crackle=Number(overrun)
 select(index)
 tuning()

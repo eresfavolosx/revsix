@@ -19,6 +19,7 @@ with sync_playwright() as pw:
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.add_init_script("""window.watchTest=null;window.cleared=false;
+          if(!localStorage.getItem('otd-overrun'))localStorage.setItem('otd-crackle','2')
           navigator.geolocation.watchPosition=(ok,err)=>{window.watchTest={ok,err};return 8};
           navigator.geolocation.getCurrentPosition=ok=>{window.retryGPS=ok};
           navigator.geolocation.clearWatch=id=>{window.cleared=(id===8)};""")
@@ -30,6 +31,8 @@ with sync_playwright() as pw:
         page.screenshot(path=f'/tmp/otd{width}.png',full_page=True)
         print(width,page.evaluate('[document.body.scrollWidth,document.body.scrollHeight]'))
         assert page.evaluate('document.body.scrollWidth')<=width
+        assert page.get_attribute('#exhaust','aria-pressed')=='true'
+        assert 'Sport' in page.inner_text('#pops')
         page.click('#listen')
         wait_for(page, "document.querySelector('#listen').textContent.includes('Stop recording')")
         page.click('#listen')
@@ -69,6 +72,9 @@ with sync_playwright() as pw:
         page.keyboard.press('ArrowLeft')
         page.wait_for_timeout(120)
         assert page.inner_text('#gear')=='1'
+        page.click('#cabin')
+        assert page.get_attribute('#cabin','aria-pressed')=='true'
+        assert page.evaluate('running')
         page.click('#pops')
         assert 'Race' in page.inner_text('#pops')
         page.click('#mute')
@@ -119,6 +125,13 @@ with sync_playwright() as pw:
             page.click('#start')
             assert '5 fixes' in page.inner_text('#hint') and '4 position changes' in page.inner_text('#hint')
         page.reload()
+        assert page.get_attribute('#cabin','aria-pressed')=='true'
+        assert 'Race' in page.inner_text('#pops')
+        page.click('#exhaust')
+        page.click('#pops')
+        page.reload()
+        assert page.get_attribute('#exhaust','aria-pressed')=='true'
+        assert 'Off' in page.inner_text('#pops')
         assert page.inner_text('h1')=='Shelby GT500'
         assert not errors,errors
         page.close()
