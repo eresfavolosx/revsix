@@ -175,3 +175,44 @@ test('each profile uses only its own exhaust transients and arms once per lift',
   assert.equal(drive.pop,1)
  }
 })
+test('all loop splices crossfade into a different valid start',()=>{
+ const m=new EngineSynth(48000)
+ m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+ for(const car of m.cars)for(const layer of car){
+  assert.equal(layer.paths.length,5)
+  for(let k=0;k<layer.paths.length;k++){
+   layer.path=k
+   const [offset,rho]=layer.paths[k]
+   assert.ok(offset>=0&&offset+layer.overlap<layer.data.length&&rho>=0&&rho<=1)
+   m.positions[0]=layer.data.length-1
+   const last=m.read(layer,0,layer.anchor)
+   assert.ok(Math.abs(last-layer.data[offset+layer.overlap-1])<.0001)
+   assert.equal(m.positions[0],offset+layer.overlap)
+   assert.notEqual(layer.path,k)
+  }
+ }
+})
+test('Race is louder than Sport without changing idle gain or clipping',()=>{
+ const random=Math.random
+ try{
+  for(let id=0;id<4;id++){
+   const render=level=>{
+    Math.random=()=>.42
+    const m=new EngineSynth(48000)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+    m.set([4500,0,id,0,0,level])
+    const left=new Float32Array(7200),right=new Float32Array(7200)
+    m.fill(left,right)
+    const idle=left.slice()
+    m.set([4500,0,id,0,1,level])
+    m.fill(left,right)
+    assert.ok(left.every(x=>Math.abs(x)<1)&&right.every(x=>Math.abs(x)<1))
+    return {idle,left}
+   }
+   const off=render(0),sport=render(1),race=render(2)
+   assert.deepEqual(off.idle,race.idle)
+   const energy=x=>x.left.reduce((sum,y,i)=>sum+(y-off.left[i])**2,0)
+   assert.ok(energy(sport)>1&&energy(race)>energy(sport)*1.8)
+  }
+ }finally{Math.random=random}
+})

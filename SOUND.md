@@ -20,3 +20,9 @@ Rev begins at the original playback rate. Driving blends four or five pitch-adju
 ## Rebuild
 
 Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus`. The script lists all cut times and generates sounds.js.
+
+## Looping and crackle
+
+Each layer uses five alternate restart points chosen by normalized waveform correlation. A smooth crossfade compensates for the similarity of the overlapping signals. Cubic interpolation and a small timing variation reduce repetitive playback at steady RPM. The RPM blend bands and the pitch reference for each clip are calibrated separately. Pitch is still estimated from the recording.
+
+Sport and Race emphasize the attack while briefly reducing the engine underneath. The player avoids repeating the same attack consecutively. The master volume is unchanged. Start at low volume, especially on Race.
