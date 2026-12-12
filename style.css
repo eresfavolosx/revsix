@@ -68,7 +68,7 @@ h1{font-size:clamp(46px,min(5.55vw,9.5vh),92px);font-style:italic;letter-spacing
 [hidden]{display:none!important}
 dialog{color:white;width:min(480px,91%);padding:30px;background:#18191c;border:1px solid #393b40;border-radius:22px}
 dialog::backdrop{background:#000b}
-dialog button{font-size:26px;width:38px;float:right}
+dialog form[method="dialog"] button{font-size:26px;width:38px;height:38px;float:right}
 dialog p{margin-top:12px;font-size:15px;line-height:1.55;color:#c4c6cb}
 dialog h3{margin-bottom:0;color:#ff6459}
 .fine{font-size:12px;color:var(--quiet)}
@@ -105,10 +105,10 @@ header{min-height:57px}nav button{height:34px}.studio{height:30vh;display:flex;a
 .tune button{font-size:clamp(14px,1.1vw,18px);height:100%;padding:0 1.4em;color:#b2b4b9;border-radius:8px}
 .tune button[aria-pressed=true]{background:#38393d;color:white}
 #pops{padding:0 1.4em}#pops span{color:#ff6b5f}
-#catalog{width:min(760px,94%)}#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:15px}
-#grid button{display:flex;flex-direction:column;gap:5px;border:1px solid #393a3e;padding:12px 0;font-size:16px;background:#1e1f22}
+#catalog{width:min(760px,94%);max-height:94vh;overflow-y:auto}#catalog h2{line-height:38px}#catalog .import:disabled{background:#323338;color:#aaa}#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:15px}
+#grid button{width:100%;min-width:0;display:flex;flex-direction:column;gap:5px;border:1px solid #393a3e;padding:12px 0;font-size:16px;background:#1e1f22}
 #grid button[aria-pressed=true]{border-color:var(--accent);background:#301c1b}
-#grid .car{width:94%}#grid small{font-size:10px}
+#grid .car{width:94%;max-width:220px}#grid small{font-size:10px}
 @media(max-width:1100px){.tune button,#pops{padding:0 1em}.tune{gap:6px}.tune>div{gap:3px}}
 @media(max-width:760px){
 #browse{font-size:12px;padding:7px 9px;right:0;border-radius:9px;gap:5px}#count{display:none}

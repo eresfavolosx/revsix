@@ -37,6 +37,7 @@ class EngineSynth {
       this.downs=clips('down')
       this.hits=clips('hits')
       this.pulls=clips('pull')
+      this.shiftPops=clips('shiftPops')
       this.runs=cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
         data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
       })))
@@ -61,6 +62,8 @@ class EngineSynth {
       this.boost=this.limitPhase=this.match=0
       this.release=null
       this.lastHit=-1
+      this.popIndex=-1
+      this.shiftPop=null
       this.pullReady=true
       this.overrun=0
       // Delay and spacing are tuned separately for the flat sixes, RB26
@@ -131,6 +134,23 @@ class EngineSynth {
     // if an earlier pop is still sounding or the load has already fallen.
     const highShift=changed&&Math.max(this.rpm,this.drive[0],down?v[9]||0:0)>
       (this.limits?.[model]||7500)*.68
+    // Use the approaching ratio on a downshift. A modest loaded change
+    // can occur well before the high-RPM gate, especially with GPS input.
+    const shiftRPM=Math.max(this.rpm,this.drive[0],down?v[9]||0:0)
+    const fraction=shiftRPM/(this.limits?.[model]||7500)
+    const shiftFire=changed&&(highShift||(down?fraction>.29:
+      fraction>.31&&Math.max(this.drive[1],v[1])>.28))
+    if(!rpm||!level||changed)this.shiftPop=null
+    const releases=this.shiftPops?.[model]
+    if(rpm&&level&&shiftFire&&releases?.length){
+      this.popIndex=this.popIndex<0?Math.floor(Math.random()*releases.length):
+        (this.popIndex+1+Math.floor(Math.random()*(releases.length-1)))%releases.length
+      this.shiftPop=releases[this.popIndex]
+      this.popPos=-Math.round(this.rate*(down?.104:this.shiftLength*.15))
+      this.popRate=[1,.98,1.055,.89,1.09,1.025][model]
+      this.popEnd=Math.min(this.shiftPop.length,this.rate*(down?(level===2?.46:.365):(level===2?.29:.225)))
+      this.popGain=(level===2?1.01:.71)*(.61+.39*Math.min(1,fraction))*[1,.97,.91,.98,1.29,1.28][model]
+    }
     // A new gear or throttle application cancels the remaining coast
     // events. Only a real lift arms them, never a downshift by itself.
     if(!level||!rpm||changed||v[1]>.37&&!lifted)this.overrun=0
@@ -146,16 +166,15 @@ class EngineSynth {
       this.next=.008
       this.strength=level===2?.59:.40
     }
-    else if(highShift||(lifted||down||(changed&&(hard||v[1]>.48)))&&
-            (down?Math.max(this.rpm,v[9]||0)>this.limits[model]*.335:this.rpm>2450)){
+    else if(shiftFire||(!changed&&lifted&&this.rpm>2450)){
       // Keep the actual decay. Never stamp a fixed number of percussion
       // hits over the downshift, or cut the engine level to make room.
-      if(highShift||(!this.hit&&this.burst<=0)){
+      if(shiftFire||(!this.hit&&this.burst<=0)){
         this.pull=changed&&!down
         this.burst=.35
         this.next=down?.16:changed?this.shiftLength*.38:.065
         const intensity=Math.min(1,Math.max(this.rpm,v[9]||0)/(this.limits?.[model]||7500))
-        this.strength=(level===2?.88:.57)*(.62+.42*intensity)*this.accent*(changed&&!down?1.36:.93)
+        this.strength=(level===2?.88:.57)*(.62+.42*intensity)*this.accent*(changed?.54:.93)
       }
     }
     if(!rpm){
@@ -371,6 +390,15 @@ class EngineSynth {
       const aim=focus*(this.run?1-.72*this.runMix:1)*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
       this.presence+=(aim-this.presence)*dt*16
       dry+=this.presence*(this.upper-this.bass-.08*this.bass)
+      if(this.shiftPop){
+        const p=this.popPos
+        if(p>=0){
+          const fade=Math.min(1,(this.popEnd-p)/(this.rate*.035))
+          dry+=this.interpolate(this.shiftPop,p)*this.popGain*fade
+        }
+        this.popPos+=p<0?1:this.popRate
+        if(this.popPos>=this.popEnd)this.shiftPop=null
+      }
       // Preserve the recorded crackle without boosting its sharp leading edge.
       dry+=pop+flare*(.18*dry+.52*(this.upper-this.bass))
       // Exhaust is a centred, dry recording. The only output protection

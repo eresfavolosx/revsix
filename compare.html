@@ -29,7 +29,7 @@ p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin
 <button data-time="31.7">Downshift · 3 → 2 → 1</button>
 </section>
 <footer>The original is a separate excerpt at source speed. It has its own level and timing. Jump buttons return to the selected drive.
-<p id="source"></p>Engine recordings trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> or <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> for Lexus (Altair78 and Edvvc). <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
+<p id="source"></p>Audio 18 includes CC BY 3.0 shift excerpts from ARMYTRIX OFFICIAL SECOND CHANNEL (Carrera GTS). Engine recordings trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> or <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> for Lexus (Altair78 and Edvvc). <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
 </main>
 <script>
 const tracks=/*RECORDINGS*/[]
@@ -47,7 +47,7 @@ function load(next,seek,play){
   sound.currentTime=seek
   for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
   for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
-  $('now').textContent=t.title+' · '+({before:'Audio 14 · Exhaust · Sport',exhaust:'Audio 15 · Exhaust · Sport',cabin:'Audio 15 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
+  $('now').textContent=t.title+' · '+({before:'Audio 17 · Exhaust · Sport',exhaust:'Audio 18 · Exhaust · Sport',cabin:'Audio 18 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
   const link=document.createElement('a')
   link.href=t.credit[1]
   link.textContent=t.credit[0]

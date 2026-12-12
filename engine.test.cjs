@@ -646,3 +646,34 @@ test('motion rejects null axes and calibrates upright or flat while still',()=>{
     assert.ok(Math.abs(m.y-.408)<.001&&Math.abs(m.x+.204)<.001)
   }
 })
+
+test('loaded shifts cut through a pending lift, even below the high RPM gate',()=>{
+  const random=Math.random
+  try{
+    for(const [id,car] of profiles.entries())for(const down of [false,true]){
+      const render=level=>{
+        Math.random=()=>.34
+        const m=new EngineSynth(48000)
+        m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+        const play=(f,load,shift,lift,ms)=>{
+          m.set([f*car.limit,load,id,shift,lift,level,false,false,down?2-shift:1+shift,f*car.limit])
+          const left=new Float32Array(ms*48)
+          m.fill(left,left.slice())
+          assert.ok(left.every(x=>Math.abs(x)<=.876))
+          return left
+        }
+        play(.46,.7,0,0,300)
+        play(.44,0,0,1,90)
+        const x=play(down?.58:.32,down?0:.42,1,1,200)
+        assert.equal(!!m.shiftPop,level!==0)
+        assert.equal(m.shiftPops[id].length,5)
+        play(.38,0,1,1,450)
+        assert.equal(m.shiftPop,null)
+        return x
+      }
+      const off=render(0),sport=render(1),race=render(2)
+      const delta=x=>x.reduce((s,v,i)=>s+(v-off[i])**2,0)
+      assert.ok(delta(sport)>8&&delta(race)>delta(sport),car.name)
+    }
+  }finally{Math.random=random}
+})

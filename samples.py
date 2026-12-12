@@ -1,4 +1,4 @@
-"""Build the licensed audio bank. Supply seven files in SOUND.md order."""
+"""Build the licensed audio bank. Supply eight files in SOUND.md order."""
 from orders import track
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
@@ -217,7 +217,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==8
+assert len(sys.argv)==9
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -299,6 +299,19 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         return append(y*min(.78/np.max(abs(y)),.145/np.std(y)))
     car['hits']=[texture(t,d) for t,d in releases]
     car['pull']=[texture(t+.045,.098) for t,d in releases]
+# Preserve the uneven timing of the GTS release clusters. These are from
+# free revs, not a recording of a gearbox. Remove the sustained low drone.
+x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[8],
+    '-ac','1','-ar',str(rate),'-af','highpass=f=88,lowpass=f=6800','-f','f32le','-']),'<f')
+for car in cars:
+    car['shiftPops']=[]
+for t,d in [(17.405,.47),(19.74,.46),(22.34,.43),(24.785,.405),(26.95,.47)]:
+    y=clip(t,d)
+    y[:441]*=np.linspace(0,1,441)
+    y[-3500:]*=np.cos(np.linspace(0,np.pi/2,3500))**2
+    # Keep natural decays and use a common peak ceiling for each excerpt.
+    pos=append(y*(.9/np.max(abs(y))))
+    for car in cars:car['shiftPops'].append(pos)
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
