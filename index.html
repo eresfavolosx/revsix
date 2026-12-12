@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a0b0d">
 <title>Tesla Gas · Engine simulator</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -78,7 +78,35 @@
 </div>
 </div>
 </div>
-<dialog id="catalog"><form method="dialog"><button aria-label="Close garage">×</button></form><h2>Garage</h2><div id="grid"></div></dialog>
+<dialog id="catalog"><form method="dialog"><button aria-label="Close garage">×</button></form><h2>Garage</h2><div id="grid"></div><button class="import" id="myCar" hidden></button>
+<button class="import" id="create">+ Create my sound</button>
+<p id="park" hidden>Stop the engine to import a recording.</p>
+</dialog>
+<dialog id="studio">
+<form method="dialog"><button aria-label="Close sound studio">×</button></form>
+<small>Sound studio · Beta</small>
+<h2>Create my sound</h2>
+<p>Choose a smooth, rising rev or a single gear pull. Trim out speech, shifts and silence. Use 2–20 seconds of audio, up to 12 MB per file.</p>
+<form id="builder">
+<label>Car name<input id="nickname" maxlength="20" value="My car" required></label>
+<label>Acceleration<input id="pullFile" type="file" accept="audio/*,.m4a,.ogg,.opus,.wav" required></label>
+<div class="pairs">
+<label>Cylinders<select id="cylinders"><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option><option>10</option><option>12</option></select></label>
+<label>Redline RPM<input type="number" id="redline" min="2500" max="12000" required value="7500"></label>
+<label>Start RPM<input type="number" id="lowRPM" min="500" required value="1200"></label>
+<label>End RPM<input type="number" id="highRPM" min="1300" required value="7000"></label>
+</div>
+<details><summary>Optional idle and lift-off</summary>
+<label>Idle RPM<input type="number" id="idleRPM" min="500" max="1800" required value="850"></label>
+<label>Steady idle · 1–20 s<input id="idleFile" type="file" accept="audio/*,.m4a,.ogg,.opus,.wav"></label>
+<label>Lift from end RPM to start RPM<input id="coastFile" type="file" accept="audio/*,.m4a,.ogg,.opus,.wav"></label>
+</details>
+<p>Files stay on this device. One custom slot per tab, cleared on reload. A new sound replaces your previous one. Use recordings you have permission to use.</p>
+<p id="feedback" role="status"></p>
+<button class="import" id="generate">Generate and select</button>
+<button class="import secondary" type="button" id="demo">Try a recorded GTS pull</button>
+</form>
+</dialog>
 <dialog id="guide">
 <form method="dialog"><button aria-label="Close">×</button></form>
 <h2>Tesla Gas</h2>
@@ -96,5 +124,5 @@
 <p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
 <p class="fine">Independent open-source simulator. Recorded engine audio follows simulated RPM. Reference years and exhausts vary. Illustrations are AI-generated. Each car uses excerpts of its own exhaust for the optional burbles. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">audio credits and licenses</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
 </dialog>
-<script src="sounds.js?v=15"></script><script src="motor.js?v=15"></script><script src="drive.js?v=15"></script><script src="app.js?v=15"></script>
+<script src="sounds.js?v=16"></script><script src="motor.js?v=16"></script><script src="drive.js?v=16"></script><script src="custom.js?v=16"></script><script src="app.js?v=16"></script>
 </body></html>

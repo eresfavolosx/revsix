@@ -20,27 +20,31 @@ class EngineSynth {
   }
   set(v){
     if(v.pcm){
-      const slice=([start,length])=>v.pcm.subarray(Math.round(start*this.rate),Math.round((start+length)*this.rate))
-      const makeLayer=([rpm,start,len,overlap,paths,anchor])=>({
-        rpm,anchor,data:slice([start,len]),overlap:Math.round(overlap*this.rate),
+      this.model=-1
+      const cars=v.custom?[...v.cars,v.custom]:v.cars
+      const slice=(car,[start,length])=>(car.pcm||v.pcm).subarray(Math.round(start*this.rate),Math.round((start+length)*this.rate))
+      const makeLayer=(car,[rpm,start,len,overlap,paths,anchor])=>({
+        rpm,anchor,data:slice(car,[start,len]),overlap:Math.round(overlap*this.rate),
         paths:paths.map(([offset,correlation])=>[Math.round(offset*this.rate),correlation]),path:0
       })
-      this.cars=v.cars.map(c=>c.layers.map(makeLayer))
-      this.spools=v.cars.map(c=>c.spool?makeLayer(c.spool):null)
+      this.cars=cars.map(c=>c.layers.map(layer=>makeLayer(c,layer)))
+      this.spools=cars.map(c=>c.spool?makeLayer(c,c.spool):null)
       this.limits=v.limits
-      this.lanes=v.cars.map(c=>c.lanes)
-      this.air=v.cars.map(c=>c.releases?.map(slice))
-      this.ups=v.cars.map(c=>c.up.map(slice))
-      this.downs=v.cars.map(c=>c.down.map(slice))
-      this.hits=v.cars.map(c=>c.hits.map(slice))
-      this.pulls=v.cars.map(c=>c.pull.map(slice))
-      this.runs=v.cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
-        data:slice(clip),trace,rising:trace.at(-1)>trace[0]
+      this.lanes=cars.map(c=>c.lanes)
+      const clips=key=>cars.map(c=>c[key]?.map(clip=>slice(c,clip)))
+      this.air=clips('releases')
+      this.ups=clips('up')
+      this.downs=clips('down')
+      this.hits=clips('hits')
+      this.pulls=clips('pull')
+      this.runs=cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
+        data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
       })))
-      this.revs=v.cars.map(c=>c.rev?slice(c.rev):null)
+      this.revs=cars.map(c=>c.rev?slice(c,c.rev):null)
       return
     }
-    const [rpm,,model,shift,pop,level]=v
+    const [rpm,,model,shift,pop]=v
+    const level=this.hits?.[model]?.length===0?0:v[5]
     if(model!==this.model){
       this.run=null
       this.usedRuns=0
@@ -52,7 +56,7 @@ class EngineSynth {
       this.cabin=+!!v[10]
       this.presence=this.bass=this.upper=0
       // The short Turbo S revs have more air noise, the R32 much less.
-      this.edge=[.71,.26,1.08,.61,.54,.32][model]
+      this.edge=[.71,.26,1.08,.61,.54,.32,.38][model]
       this.shiftClip=null
       this.boost=this.limitPhase=this.match=0
       this.release=null
@@ -61,9 +65,9 @@ class EngineSynth {
       this.overrun=0
       // Delay and spacing are tuned separately for the flat sixes, RB26
       // and V8. Preserve the original playback rate of each pressure pulse.
-      this.shiftLength=[.085,.079,.147,.158,.155,.091][model]
-      this.interval=[.32,.39,.25,.44,.36,.32][model]
-      this.accent=[1,.76,.87,1.05,.68,.85][model]
+      this.shiftLength=[.085,.079,.147,.158,.155,.091,.12][model]
+      this.interval=[.32,.39,.25,.44,.36,.32,.35][model]
+      this.accent=[1,.76,.87,1.05,.68,.85,0][model]
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -92,7 +96,7 @@ class EngineSynth {
       // Use a single take from this car at natural speed. Bring it in as
       // torque returns on upshifts, or with the throttle blip on downshifts.
       const clips=(down?this.downs:this.ups)?.[model]
-      if(clips&&force>.4&&this.rpm>1750&&!this.shiftClip){
+      if(clips?.length&&force>.4&&this.rpm>1750&&!this.shiftClip){
         this.shiftIndex=this.shiftIndex<0?Math.floor(Math.random()*clips.length):
           (this.shiftIndex+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
         this.shiftClip=clips[this.shiftIndex]

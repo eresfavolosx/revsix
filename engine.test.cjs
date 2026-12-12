@@ -564,3 +564,28 @@ test('a loaded GTS pull uses the correct gear take and cancels on a lift or stop
     assert.equal(m.usedRuns,0)
   }
 })
+
+test('a local pull builds at both context rates and rejects unusable recordings',()=>{
+  const build=require('./custom.js')
+  for(const rate of [44100,48000]){
+    const [start,duration]=bank.cars[0].runs[0][0]
+    const pull=Float32Array.from({length:Math.round(rate*duration)},(_,i)=>pcm[Math.round((start+i/rate)*48000)])
+    const args=[6,2100,7120,830,7500]
+    assert.throws(()=>build(rate,{pull:new Float32Array(rate*2)},...args),/silent/)
+    assert.throws(()=>build(rate,{pull:pull.slice(0,rate)},...args),/seconds/)
+    assert.throws(()=>build(rate,{pull},6,4000,3500,850,7500),/RPM/)
+    const custom=build(rate,{pull},...args)
+    assert.ok(custom.layers.length>=2&&custom.pcm.every(Number.isFinite))
+    assert.equal(custom.runs.length,1)
+    const m=new EngineSynth(rate),id=profiles.length
+    m.set({pcm,cars:bank.cars,custom,limits:[...profiles.map(p=>p.limit),7500]})
+    const left=new Float32Array(512),right=left.slice()
+    for(let i=0;i<360;i++){
+      m.set([850+18*i,1,id,i>225?1:0,0,2,false,false,1,5400])
+      m.fill(left,right)
+      assert.ok(left.every(x=>Number.isFinite(x)&&Math.abs(x)<1))
+      assert.ok(left.some(x=>Math.abs(x)>.001))
+      assert.equal(m.hit,null)
+    }
+  }
+})

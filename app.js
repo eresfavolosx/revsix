@@ -11,7 +11,9 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=15'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=16'
+const customIndex=profiles.length
+let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -146,11 +148,11 @@ $('listen').onclick=async()=>{
   try{
     const buffer=await loadBank()
     if(token!==requestId)return
-    const [start,length]=audioBank.cars[index].preview
+    const [start,length]=(index===customIndex?voice:audioBank.cars[index]).preview
     if(!previewGain){previewGain=ctx.createGain();previewGain.connect(output.input)}
     previewGain.gain.value=volume.value/100
     preview=ctx.createBufferSource()
-    preview.buffer=buffer
+    preview.buffer=index===customIndex?customBuffer:buffer
     preview.connect(previewGain)
     preview.onended=()=>{if(token===requestId){preview=null;stopPreview()}}
     preview.start(0,start,length)
@@ -173,7 +175,7 @@ async function prepareAudio(){
     node.onaudioprocess=({outputBuffer:b})=>motor.fill(b.getChannelData(0),b.getChannelData(1))
     node.send=v=>motor.set(v)
   }
-  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,limits:profiles.map(c=>c.limit)})
+  sendBank(buffer)
   node.connect(master)
 }
 const polar=(angle,r)=>[220+r*Math.sin(angle*Math.PI/180),218-r*Math.cos(angle*Math.PI/180)]
@@ -218,11 +220,14 @@ function select(i){
   stopPreview()
   const car=profiles[i]
   index=i
-  save('exhaustCar',i)
+  if(i!==customIndex)save('exhaustCar',i)
+  $('myCar').setAttribute('aria-pressed',i===customIndex)
+  $('pops').disabled=i===customIndex
+  $('pops').querySelector('span').textContent=i===customIndex?'Off':['Off','Sport','Race'][drive.crackle]
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
-  $('count').textContent='0'+(order.indexOf(i)+1)+' / 0'+profiles.length
+  $('count').textContent=i===customIndex?'Custom':'0'+(order.indexOf(i)+1)+' / 0'+order.length
   models.forEach((b,pos)=>{
     const j=order[pos]
     b.setAttribute('aria-pressed',i===j)
@@ -241,7 +246,7 @@ function select(i){
   render()
 }
 const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF']
-function picture(i){if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+function picture(i){if(i===customIndex)return "car waveform";if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
 order.forEach(i=>{
   const profile=profiles[i]
   const btn=document.createElement('button')
@@ -249,12 +254,14 @@ order.forEach(i=>{
   btn.onclick=()=>{select(i);$('catalog').close()}
   $('grid').appendChild(btn)
 })
-$('browse').onclick=()=>{releaseAll();$('catalog').showModal()}
+$('browse').onclick=()=>{releaseAll();$('create').disabled=running||starting
+  $('park').hidden=!$('create').disabled
+  $('catalog').showModal()}
 function tuning(){
   $('manual').setAttribute('aria-pressed',drive.manual)
   $('auto').setAttribute('aria-pressed',!drive.manual)
   $('up').hidden=$('down').hidden=!drive.manual
-  $('pops').querySelector('span').textContent=['Off','Sport','Race'][drive.crackle]
+  $('pops').querySelector('span').textContent=index===customIndex?'Off':['Off','Sport','Race'][drive.crackle]
   save('overrun',drive.crackle)
   render()
 }
@@ -285,7 +292,7 @@ for(const id of pedals){
 }
 const keyboard={ArrowUp:'gas',ArrowDown:'brake',Space:'rev'}
 window.onkeydown=e=>{
-  if($('guide').open||$('catalog').open||e.target===volume||e.altKey||e.metaKey||e.ctrlKey)return
+  if($('studio').open||$('guide').open||$('catalog').open||e.target===volume||e.altKey||e.metaKey||e.ctrlKey)return
   if(drive.manual && running && ['ArrowLeft','ArrowRight'].includes(e.code)){
     e.preventDefault()
     if(!e.repeat)drive.shiftBy(e.code==='ArrowRight'?1:-1)
@@ -391,6 +398,7 @@ function loop(now){
   }
   const brake=!road&&active('brake')
   const audioFrame=drive.step(dt,!road&&active('gas')&&!brake,brake,active('rev')&&!speed,speed,road?sensor.acceleration(Date.now()):null)
+  if(index===customIndex)audioFrame[5]=0
   audioFrame[10]=cabin
   audioFrame[11]=Number(volume.value)/100
   node.send(audioFrame)
@@ -456,3 +464,67 @@ const overrun=get('overrun')
 if(['0','1','2'].includes(overrun))drive.crackle=Number(overrun)
 select(index)
 tuning()
+
+function sendBank(buffer){
+  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,custom:voice,limits:profiles.map(c=>c.limit)})
+}
+$('myCar').onclick=()=>{select(customIndex);$('catalog').close()}
+$('create').onclick=()=>{
+  stopPreview()
+  $('catalog').close()
+  $('studio').showModal()
+}
+let generation=0
+$('studio').onclose=()=>{
+  generation++
+  $('generate').disabled=$('demo').disabled=false
+  $('feedback').textContent=''
+}
+async function generateVoice(demo){
+  const ticket=++generation
+  $('generate').disabled=$('demo').disabled=true
+  $('feedback').textContent='Reading audio on this device…'
+  try{
+    const bank=await loadBank(),rate=ctx.sampleRate
+    const files=['pull','idle','coast'].map(id=>[id,$(id+'File').files[0]])
+    const clips={}
+    if(demo){
+      const [t,d]=audioBank.cars[0].runs[0][0]
+      clips.pull=bank.getChannelData(0).slice(Math.round(t*rate),Math.round((t+d)*rate))
+      const [,start,len]=audioBank.cars[0].layers[0]
+      clips.idle=bank.getChannelData(0).slice(Math.round(start*rate),Math.round((start+len)*rate))
+    }else for(const [id,file] of files){
+      if(!file)continue
+      if(file.size>12*1024*1024)throw Error('Choose a file smaller than 12 MB.')
+      let b
+      try{b=await ctx.decodeAudioData(await file.arrayBuffer())}
+      catch{throw Error('Cannot decode '+id+'. Try a WAV or MP3 recording.')}
+      if(ticket!==generation)return
+      if(b.duration>20.001)throw Error('Trim the '+id+' file to 20 seconds or less.')
+      clips[id]=b.getChannelData(0)
+    }
+    if(ticket!==generation||!$('studio').open)return
+    const [c,low,high,idle,limit]=demo?[6,2100,7120,830,7500]:
+      ['cylinders','lowRPM','highRPM','idleRPM','redline'].map(id=>Number($(id).value))
+    const result=buildVoice(rate,clips,c,low,high,idle,limit)
+    const buf=ctx.createBuffer(1,clips.pull.length,rate)
+    buf.copyToChannel(result.pcm.subarray(0,buf.length),0)
+    const name=demo?'GTS sample':$('nickname').value.trim()||'My car'
+    profiles[customIndex]={make:'Custom',name,spec:c+' cylinders · '+result.layers.length+' layers',limit,idle,gears:[74,120,169,218,264,310]}
+    voice=result
+    customBuffer=buf
+    if(node)sendBank(bank)
+    $('myCar').textContent=name
+    $('myCar').hidden=false
+    $('builder').reset()
+    $('studio').close()
+    select(customIndex)
+    $('hint').textContent='Play recording to compare, or start the engine and hold Gas. Crackle is off for custom sounds.'
+  }catch(e){
+    if(ticket===generation)$('feedback').textContent=e.message
+  }finally{
+    if(ticket===generation)$('generate').disabled=$('demo').disabled=false
+  }
+}
+$('builder').onsubmit=e=>{e.preventDefault();generateVoice(false)}
+$('demo').onclick=()=>generateVoice(true)

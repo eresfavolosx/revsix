@@ -28,8 +28,8 @@ class Drive {
   // Torsional compliance, in equivalent crank RPM. Solve the damped spring
   // analytically so that a slow display frame cannot inject energy.
   compliance(dt,torque,shift){
-    const w=2*Math.PI*[6.4,6.9,4.7,4.1,5.4,6.7][this.model]
-    const damping=[.61,.64,.49,.46,.54,.62][this.model]
+    const w=2*Math.PI*[6.4,6.9,4.7,4.1,5.4,6.7,5.6][this.model]
+    const damping=[.61,.64,.49,.46,.54,.62,.56][this.model]
     const decay=w*damping, wd=w*Math.sqrt(1-damping*damping)
     const c=Math.cos(wd*dt), s=Math.sin(wd*dt)/wd, e=Math.exp(-decay*dt)
     const x=this.twist
