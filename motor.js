@@ -41,6 +41,8 @@ class EngineSynth {
     if(model!==this.model){
       this.blip=null
       this.tone=this.wall=this.rpm=this.load=0
+      this.energy=this.average=.205**2
+      this.trim=1
       this.cabin=+!!v[10]
       this.presence=this.bass=this.upper=0
       // The short Turbo S revs have more air noise, the R32 much less.
@@ -55,7 +57,7 @@ class EngineSynth {
       // and V8. Preserve the original playback rate of each pressure pulse.
       this.shiftLength=[.085,.079,.147,.158][model]
       this.interval=[.32,.39,.25,.44][model]
-      this.accent=[1,.88,.94,1.05][model]
+      this.accent=[1,.76,.87,1.05][model]
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -89,7 +91,7 @@ class EngineSynth {
           (this.shiftIndex+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
         this.shiftClip=clips[this.shiftIndex]
         this.shiftPos=down?0:-Math.round(this.rate*this.shiftLength*.48)
-        this.shiftGain=force*(down?.51:model===1?.27:model===0?.32:.52)
+        this.shiftGain=force*(down?.51:model===1?.2:model===0?.32:.52)
       }
     }
     // Use the recorded pressure release only on a loaded Turbo S lift.
@@ -104,6 +106,8 @@ class EngineSynth {
       this.release=null
       this.tone=this.wall=this.presence=this.upper=this.bass=0
       this.shiftClip=null
+      this.energy=this.average=.205**2
+      this.trim=1
       this.rpm=this.boost=this.gain=this.match=this.cut=this.load=0
       this.delay.fill(0)
     }
@@ -122,7 +126,7 @@ class EngineSynth {
     if(!level||!rpm||changed||v[1]>.37&&!lifted)this.overrun=0
     if(level&&rpm&&lifted&&!changed&&this.rpm>this.limits?.[model]*.49){
       this.overrun=level===2?1.36:.81
-      this.waitPop=this.interval*(1.08+.47*Math.random())
+      this.waitPop=this.interval*(1.35+.47*Math.random())
     }
     if(!level||!rpm){this.burst=0;this.hit=null}
     else if(pulling&&!this.hit&&this.burst<=0){
@@ -130,18 +134,18 @@ class EngineSynth {
       this.pull=true
       this.burst=.10
       this.next=.008
-      this.strength=level===2?.65:.45
+      this.strength=level===2?.59:.40
     }
     else if(highShift||(lifted||down||(changed&&(hard||v[1]>.48)))&&
             (down?Math.max(this.rpm,v[9]||0)>this.limits[model]*.335:this.rpm>2450)){
       // Keep the actual decay. Never stamp a fixed number of percussion
       // hits over the downshift, or cut the engine level to make room.
       if(highShift||(!this.hit&&this.burst<=0)){
-        this.pull=changed?!down:level===1
+        this.pull=changed&&!down
         this.burst=.35
         this.next=down?.16:changed?this.shiftLength*.38:.065
         const intensity=Math.min(1,Math.max(this.rpm,v[9]||0)/(this.limits?.[model]||7500))
-        this.strength=(level===2?.90:.56)*(.62+.42*intensity)*this.accent*(changed&&!down?1.36:.93)
+        this.strength=(level===2?.88:.57)*(.62+.42*intensity)*this.accent*(changed&&!down?1.36:.93)
       }
     }
     this.drive=v
@@ -212,6 +216,14 @@ class EngineSynth {
       for(let j=0;j<layers.length;j++){
         if(this.weights[j]>0)engine+=Math.sqrt(this.weights[j])*this.read(layers[j],j,f)
       }
+      // Neighbouring takes can reinforce or cancel at the same firing
+      // order. Track the bed alone, before torque, accents or volume.
+      // Two short integrators reject individual cylinder pulses.
+      this.energy+=(engine*engine-this.energy)*dt*80
+      this.average+=(this.energy-this.average)*dt*80
+      const correction=Math.max(.71,Math.min(2.05,.205/Math.sqrt(.0001+this.average)))
+      this.trim+=(correction-this.trim)*dt*90
+      engine*=this.trim
       this.boost+=(throttle*Math.min(1,f*1.6)-this.boost)*dt*4
       this.cut-=dt
       this.burst-=dt
@@ -224,7 +236,7 @@ class EngineSynth {
           this.pull=true
           this.next=0
           this.burst=.04
-          this.strength=this.accent*(this.drive[5]===2?.70:.49)*(.45+.55*f)*
+          this.strength=this.accent*(this.drive[5]===2?.43:.27)*(.45+.55*f)*
             (.56+.44*Math.min(1,this.overrun))
           this.waitPop=this.interval*(.82+.89*Math.random())/Math.max(.55,f)
         }
@@ -239,8 +251,12 @@ class EngineSynth {
         this.cursor=0
         this.burst=0
       }
-      let pop=0
+      let pop=0,flare=0
       if(this.hit){
+        // Blend in a brief surge of the exhaust already playing, so
+        // the accent shares its RPM and follows the car's timbre.
+        const t=this.cursor*dt
+        flare=this.hitGain*Math.min(1,t/.012)*Math.max(0,1-t/.078)
         pop=this.hit[this.cursor++]*this.hitGain*(this.burst>0?Math.min(1,this.next/.012):1)
         if(this.cursor>=this.hit.length)this.hit=null
       }
@@ -248,13 +264,13 @@ class EngineSynth {
       // hard gate on shifts or redline, and no sidechain gain reduction.
       this.limitPhase=limiter?(this.limitPhase+dt*(model<2?12:9))%1:0
       const gap=this.cut>0?Math.sin(Math.PI*this.cut/this.shiftLength):0
-      const target=(.81+.17*f+.27*this.load)*(1-.13*gap-.09*Math.sin(Math.PI*this.limitPhase)**2)
+      const target=(.88+.10*f+.21*this.load)*(1-.13*gap-.09*Math.sin(Math.PI*this.limitPhase)**2)
       this.gain+=(target-this.gain)*dt*(this.gain<.3?54:16)
       this.tone+=(engine-this.tone)*Math.min(1,(5000+f*7000+throttle*12100)*dt)
       const dark=(this.tone-engine)*(.955-.53*throttle)
       // A brief torque interruption follows the shift, independently of
       // the accent gain. Never let the level of a pop drive the engine.
-      let dry=(engine+dark*this.cabin)*this.gain*(1-.18*gap*gap)
+      let dry=(engine+dark*this.cabin)*this.gain*(1-.105*gap*gap)
       if(this.shiftClip){
         if(this.shiftPos>=0)dry+=this.shiftClip[this.shiftPos]*this.shiftGain
         if(++this.shiftPos>=this.shiftClip.length)this.shiftClip=null
@@ -285,7 +301,7 @@ class EngineSynth {
       this.presence+=(aim-this.presence)*dt*16
       dry+=this.presence*(this.upper-this.bass-.08*this.bass)
       // Preserve the recorded crackle without boosting its sharp leading edge.
-      dry+=pop
+      dry+=pop+flare*(.18*dry+.52*(this.upper-this.bass))
       // Exhaust is a centred, dry recording. The only output protection
       // here is a memoryless soft knee that cannot pump between hits.
       if(this.cabin<.0001){

@@ -492,3 +492,33 @@ test('high-speed lift spaces out recorded pulses and cancels them on renewed thr
     }
   }finally{Math.random=random}
 })
+test('each car has independent release recordings and stable levels through RPM crossfades',()=>{
+  const random=Math.random,starts=new Set()
+  try{
+    for(const [id,car] of profiles.entries()){
+      for(const [start] of [...bank.cars[id].hits,...bank.cars[id].pull]){
+        assert.ok(!starts.has(start))
+        starts.add(start)
+      }
+      let seed=20261212
+      Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+      const m=new EngineSynth(48000)
+      m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+      const l=new Float32Array(800),r=l.slice()
+      for(const load of [1,.6,.35,.8]){
+        const db=[]
+        let power=0
+        for(let i=0;i<480;i++){
+          m.set([car.limit*(.17+.73*i/480),load,id,0,0,0,false,false,0,0,false,.5])
+          m.fill(l,r)
+          for(const x of l)power+=x*x
+          if(i%6===5){
+            if(i>=30)db.push(10*Math.log10(power/4800))
+            power=0
+          }
+        }
+        assert.ok(Math.max(...db)-Math.min(...db)<4,car.name+' at load '+load)
+      }
+    }
+  }finally{Math.random=random}
+})

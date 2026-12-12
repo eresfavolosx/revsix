@@ -17,11 +17,17 @@ Play recording preserves source timing. The excerpts are trimmed, converted to m
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
 
-## Audio 12
+## Audio 13
+
+All driving sounds now use the selected vehicle's own recording. The builder reduces sustained pitches in three throttle-release passages per car with time and frequency median filters. Short excerpts accent shifts. Longer passages preserve the rough decay on overrun. The GTS and GT500 have a more audible burble than the R32 and Turbo S. These are exhaust textures, not verified individual misfires. The shared R8 hits are retired.
+
+To steady the volume during RPM and throttle crossfades, the worklet measures the combined driving layers and smoothly corrects their level within fixed limits. It measures before throttle gain, gear changes, release accents and the volume control, so a loud accent cannot push down the engine. The builder also smooths repeated changes in brightness. Play recording bypasses these changes.
+
+## Audio 12 (historical)
 
 Each car has its own shift duration, accent level and overrun spacing. Loaded upshifts have a short torque interruption with one recorded crack. High-RPM lifts can add quieter pulses for up to 0.81 seconds in Sport or 1.36 seconds in Race. The spacing expands as RPM falls. A new gear, renewed throttle, low RPM or Crackle Off cancels the remaining sequence. These are artistic settings for this simulator. All playback uses the credited source bank.
 
-## Audio 11
+## Audio 11 (historical)
 
 Short individual exhaust cracks accompany acceleration and upshifts. Lifts and downshifts use separate multi-pulse excerpts. All optional accents now use [Audi R8 Idling Reving Backfire.wav by Jonas_Jocys](https://freesound.org/people/Jonas_Jocys/sounds/457733/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The edits reduce low-frequency thumps, shorten the tails and retain the attack. They are shared across profiles. The GTS now emphasizes its recorded second harmonic under load. The engine recordings and parked previews retain their original credits above.
 
@@ -46,7 +52,7 @@ GPS drive estimates load from speed differences across accepted fixes and holds 
 
 ## Rebuild
 
-Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order and the [Jonas_Jocys HQ preview](https://cdn.freesound.org/previews/457/457733_1900571-hq.mp3). Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus 457733.mp3`. The script lists all cut times and generates sounds.js.
+Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus`. The script lists all cut times and generates sounds.js.
 
 ## Historical measurements for Audio 7
 

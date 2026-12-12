@@ -1,10 +1,10 @@
-"""Build the licensed audio bank. Supply five files in SOUND.md order."""
+"""Build the licensed audio bank. Supply four files in SOUND.md order."""
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
 import numpy as np
 
 from scipy.signal import stft, istft, correlate, find_peaks, butter, sosfiltfilt
-from scipy.ndimage import uniform_filter1d
+from scipy.ndimage import uniform_filter1d, median_filter
 
 # Each entry gives the start time, duration, and a trace of a strong exhaust
 # order in Hz at equal time intervals. The last number maps it to estimated
@@ -56,7 +56,7 @@ takes=[
 # Fraction of redline : take index. Cruise, acceleration, engine braking.
 lanes=[
  [[(0.11,0),(.21,1),(.42,3),(.62,4),(.73,6),(.88,5)],[(.11,0),(.26,2),(.44,3),(.68,6),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
- [[(.11,0),(.29,1),(.50,7),(.79,3)],[(.11,0),(.29,5),(.46,2),(.68,3),(.89,4)],[(.11,0),(.28,6),(.52,8),(.8,4)]],
+ [[(.11,0),(.29,1),(.46,2),(.73,3)],[(.11,0),(.29,5),(.46,2),(.68,3),(.89,4)],[(.11,0),(.28,6),(.43,7),(.54,8),(.8,4)]],
  [[(.11,0),(.22,1),(.34,2),(.60,3),(.85,9)],[(.11,0),(.2,1),(.37,2),(.57,7),(.74,5),(.93,6)],[(.11,0),(.28,8),(.52,3),(.84,4)]],
  [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]]
 ]
@@ -138,7 +138,7 @@ def layer(t,d,trace,mult):
         freq=np.fft.rfftfreq(len(y),1/rate)/(anchor*redline[i])
         sidebands=np.exp(-.5*((freq-.79)/.065)**2)+np.exp(-.5*((freq-1.29)/.103)**2)
         y=np.fft.irfft(np.fft.rfft(y)*(1-.64*sidebands),n=len(y))
-    if (i==3 and t>=37) or (i==1 and t==12.68):
+    if (i==3 and t>=34) or (i==1 and t>=7) or (i==2 and t>=16) or (i==0 and t>=39):
         # Avoid replaying a short brightness sweep on every lap. Smooth
         # broad spectral envelopes offline while preserving recorded phase.
         _,_,spec=stft(y,nperseg=2048,noverlap=1792)
@@ -146,7 +146,7 @@ def layer(t,d,trace,mult):
         power=uniform_filter1d(power,7,axis=1)
         floor=power.max()*1e-6
         ratio=(power.mean(axis=1,keepdims=True)+floor)/(power+floor)
-        spec*=np.clip(ratio**.41,.42,2.3)
+        spec*=np.clip(ratio**.36,.42,2.3)
         y=istft(spec,nperseg=2048,noverlap=1792)[1][:len(y)]
     # Keep the recorded second order audible above the GTS fundamental.
     # Follow the take's anchor so the band moves with the playback rate.
@@ -159,7 +159,7 @@ def layer(t,d,trace,mult):
     # Band-limit for the worklet's maximum upward playback rate.
     y=sosfiltfilt(butter(5,8700,fs=rate,output='sos'),y)
     env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,min(4900,len(y)//4))))
-    y/=np.maximum(env,env.mean()*.55)**.60
+    y/=np.maximum(env,env.mean()*.55)**.88
     if i==1 and t>=7:
         short=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,1600)))
         y/=np.maximum(short,short.mean()*.65)**.65
@@ -167,7 +167,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==6
+assert len(sys.argv)==5
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -208,27 +208,31 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         return parts
     car['up']=excerpts(upshifts[i])
     car['down']=excerpts(downshifts[i])
-# Shared real backfires. Trim the preceding engine note and retain the
-# spacing of each group of pops. Use the credited Freesound HQ preview.
-def backfires(path,windows):
-    source=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-f','f32le','-']),'<f')
-    result=[]
-    for t,d in windows:
-        y=source[round(t*rate):round((t+d)*rate)]
-        y=sosfiltfilt(butter(2,[390,7300],fs=rate,btype='bandpass',output='sos'),y)
-        y[:100]*=np.linspace(0,1,100)
-        y[-1450:]*=np.linspace(1,0,1450)**2
-        result.append(append(.88*y/np.max(abs(y))))
-    return result
-# Short, isolated pulses under power. Keep a second, quieter crack
-# in the overrun takes without retriggering a large cluster on every shift.
-bursts=backfires(sys.argv[5],[(60.014,.237),(66.416,.212),(73.712,.145),(75.738,.184),(79.467,.207)])
-pops=backfires(sys.argv[5],[(60.166,.091),(61.815,.084),(66.536,.081),(68.277,.095),(73.897,.089),(75.826,.094)])
-for car in cars:
-    car['hits']=bursts
-    car['pull']=pops
+    # Extract the rough, non-tonal part of each car's actual release.
+    # Attenuate sustained notes that would otherwise replay at a second RPM.
+    releases=[
+        [(30.74,.50),(32.30,.49),(33.93,.55)],
+        [(7.52,.38),(9.84,.43),(12.63,.43)],
+        [(17.79,.32),(18.57,.41),(19.00,.36)],
+        [(20.19,.61),(22.77,.68),(27.33,.64)]
+    ][i]
+    def texture(t,d):
+        y=clip(t,d).astype(float)
+        y=sosfiltfilt(butter(2,[105,5300],fs=rate,btype='bandpass',output='sos'),y)
+        _,_,z=stft(y,nperseg=1024,noverlap=896)
+        bins=abs(z)
+        transient=median_filter(bins,size=(9,1))
+        tone=median_filter(bins,size=(1,21))
+        z*=transient**2/(transient**2+tone**2+1e-12)
+        y=istft(z,nperseg=1024,noverlap=896)[1][:len(y)]
+        edge=min(int(.016*rate),len(y)//5)
+        y[:edge]*=np.sin(np.linspace(0,np.pi/2,edge))**2
+        y[-3*edge:]*=np.cos(np.linspace(0,np.pi/2,3*edge))**2
+        return append(y*min(.78/np.max(abs(y)),.145/np.std(y)))
+    car['hits']=[texture(t,d) for t,d in releases]
+    car['pull']=[texture(t+.045,.098) for t,d in releases]
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
     encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0 and CC BY 4.0 credits. Backfires by Jonas_Jocys.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
