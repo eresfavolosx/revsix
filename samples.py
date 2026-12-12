@@ -1,9 +1,9 @@
-"""Build the licensed audio bank. Supply four files in SOUND.md order."""
+"""Build the licensed audio bank. Supply six files in SOUND.md order."""
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
 import numpy as np
 
-from scipy.signal import correlate, find_peaks, butter, sosfiltfilt
+from scipy.signal import stft, istft, correlate, find_peaks, butter, sosfiltfilt
 from scipy.ndimage import uniform_filter1d
 
 # Each entry gives the start time, duration, and a trace of a strong exhaust
@@ -55,7 +55,7 @@ takes=[
  ]]
 # Fraction of redline : take index. Cruise, acceleration, engine braking.
 lanes=[
- [[(0.11,0),(.21,1),(.39,6),(.74,4)],[(.11,0),(.26,2),(.44,3),(.68,6),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
+ [[(0.11,0),(.21,1),(.42,3),(.62,4),(.73,6),(.88,5)],[(.11,0),(.26,2),(.44,3),(.68,6),(.84,5)],[(.11,0),(.23,7),(.52,8),(.85,9)]],
  [[(.11,0),(.29,1),(.50,7),(.79,3)],[(.11,0),(.29,5),(.46,2),(.68,3),(.89,4)],[(.11,0),(.28,6),(.52,8),(.8,4)]],
  [[(.11,0),(.22,1),(.34,2),(.60,3),(.85,9)],[(.11,0),(.2,1),(.37,2),(.57,7),(.74,5),(.93,6)],[(.11,0),(.28,8),(.52,3),(.84,4)]],
  [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]]
@@ -63,21 +63,7 @@ lanes=[
 previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02)]
 redline=[375,360,400,6250/15]
 blips={0:(.23,1.51),1:(.43,1.95),2:(4.66,4.44),3:(.61,2.45)}
-# Contiguous sections of the same car, in seconds. Each row contains
-# a real rev tail, an upshift or a throttle return, and a rev-match attack.
-# R32 and Turbo S are free revs, not documented on-road gear changes.
-tails=[
- [(30.87,.38),(32.42,.38),(34.03,.36)],
- [(7.55,.26),(9.82,.28),(12.55,.29)],
- [(17.82,.28),(18.59,.33),(19.12,.35)],
- [(20.25,.46),(22.85,.41),(27.37,.39)]]
-# Short pressure pulses for a hard pull. Keep their recorded pitch and
-# decay. These are part of the exhaust demos, not isolated misfire stems.
-pulls=[
- [(30.903,.122),(32.457,.116),(34.033,.102)],
- [(7.56,.105),(9.846,.116),(12.589,.116)],
- [(17.843,.12),(18.709,.135),(18.735,.115)],
- [(20.329,.138),(22.933,.127),(27.603,.13)]]
+# R32 and Turbo S use free-rev throttle returns as shift cues.
 upshifts=[
  [(40.41,.27),(42.43,.26),(43.97,.26)],
  [(7.59,.34),(9.97,.34),(12.76,.34)],
@@ -145,6 +131,23 @@ def layer(t,d,trace,mult):
         distance=np.abs(bins-np.rint(bins/order)*order)
         mask=np.exp(-.5*(distance/(10+bins*.008))**2)
         y=np.fft.irfft(np.fft.rfft(y)*(.42+.58*mask)/(1+(bins/1120)**1.35),n=len(y))
+    if i==3 and t>=37:
+        # The last pull carries strong moving resonances on either side of
+        # firing order. Reduce those bands while retaining the recorded
+        # fundamental, half-order rumble and high exhaust rasp.
+        freq=np.fft.rfftfreq(len(y),1/rate)/(anchor*redline[i])
+        sidebands=np.exp(-.5*((freq-.79)/.065)**2)+np.exp(-.5*((freq-1.29)/.103)**2)
+        y=np.fft.irfft(np.fft.rfft(y)*(1-.64*sidebands),n=len(y))
+    if (i==3 and t>=37) or (i==1 and t==12.68):
+        # Avoid replaying a short brightness sweep on every lap. Smooth
+        # broad spectral envelopes offline while preserving recorded phase.
+        _,_,spec=stft(y,nperseg=2048,noverlap=1792)
+        power=uniform_filter1d(abs(spec)**2,9,axis=0)
+        power=uniform_filter1d(power,7,axis=1)
+        floor=power.max()*1e-6
+        ratio=(power.mean(axis=1,keepdims=True)+floor)/(power+floor)
+        spec*=np.clip(ratio**.41,.42,2.3)
+        y=istft(spec,nperseg=2048,noverlap=1792)[1][:len(y)]
     # Band-limit for the worklet's maximum upward playback rate.
     y=sosfiltfilt(butter(5,8700,fs=rate,output='sos'),y)
     env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,min(4900,len(y)//4))))
@@ -156,7 +159,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==5
+assert len(sys.argv)==7
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -195,12 +198,27 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
             y[-3*n:]*=np.cos(np.linspace(0,np.pi/2,3*n))**2
             parts.append(append(y))
         return parts
-    car['hits']=excerpts(tails[i])
-    car['pull']=excerpts(pulls[i],.008)
     car['up']=excerpts(upshifts[i])
     car['down']=excerpts(downshifts[i])
+# Shared real backfires. Trim the preceding engine note and retain the
+# spacing of each group of pops. The two inputs are Freesound HQ previews.
+def backfires(path,windows):
+    source=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-f','f32le','-']),'<f')
+    result=[]
+    for t,d in windows:
+        y=source[round(t*rate):round((t+d)*rate)]
+        y=sosfiltfilt(butter(2,[90,4600],fs=rate,btype='bandpass',output='sos'),y)
+        y[:220]*=np.linspace(0,1,220)
+        y[-1450:]*=np.linspace(1,0,1450)**2
+        result.append(append(.88*y/np.max(abs(y))))
+    return result
+bursts=backfires(sys.argv[5],[(59.872,.36),(66.089,.315),(67.946,.44),(73.44,.41),(75.51,.42)])
+pops=backfires(sys.argv[6],[(6.538,.115),(6.655,.136),(11.349,.16)])
+for car in cars:
+    car['hits']=bursts
+    car['pull']=pops
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
     encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for credits. CC BY 3.0.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY 3.0, CC BY 4.0 and CC0 credits. Backfires by Jonas_Jocys and richwise.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')

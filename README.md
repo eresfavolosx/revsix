@@ -4,7 +4,7 @@ Tesla Gas is an independent engine sound simulator for a foreground browser. It 
 
 ## Try it
 
-[Open Tesla Gas](https://teslagas.novu.works/?audio=9) · [Firebase URL](https://open-tesla-drive.web.app/?audio=9)
+[Open Tesla Gas](https://teslagas.novu.works/?audio=10) · [Firebase URL](https://open-tesla-drive.web.app/?audio=10)
 
 **Exhaust** starts with a dry, centred sound. **Cabin** adds interior colour and reflections. The choice persists. Open the information button after starting audio to see the current output. With **Rear** selected, both mixes use the surround pair on supported quad or 5.1 outputs. On stereo, only Cabin uses virtual rear positioning. Select Direct stereo to bypass rear routing. For a physical rear bias on a stereo vehicle browser, adjust Media Player settings while parked. Drag Balance toward the rear seats. This affects other media. See the [Model Y manual](https://www.tesla.com/ownersmanual/modely/en_us/Owners_Manual.pdf#page=180).
 
@@ -15,12 +15,12 @@ Set up while parked. Keep volume low enough to hear warnings. Use automatic mode
 - Select a car and tap Play recording with the engine off to hear an excerpt at its original speed.
 - Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
 - Auto shifts according to load and acceleration, settles into a higher gear at cruise and kicks down when acceleration resumes. Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
-- Crackle starts in Sport. During sustained hard acceleration, listen for a short pop as RPM climbs through 62% of redline. Race triggers earlier and brings the exhaust accents up. Lifting above 2,450 RPM and loaded gear changes can add a recorded tail. Off keeps the shifts and rev matching without the extra accents.
+- Crackle starts in Sport. During sustained hard acceleration, listen for a short pop as RPM climbs through 62% of redline. Race triggers earlier and brings the exhaust accents up. Lifting above 2,450 RPM and loaded gear changes can add a recorded burst. Shifts above 68% of redline take priority over an earlier lift. Off keeps the shifts and rev matching without the extra accents.
 - Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. When updates stall the app alternates location accuracy modes and restarts the watch. Coarse speed or sparse position changes need confirmation. After parking, stop the engine to review the session summary. Speed expires after 5.5 seconds by default. After two consistent slow intervals between moving fixes, GPS · Last speed labels a held value until the expected interval plus 1.5 seconds, capped at 13.5 seconds. A stale incoming fix cannot restart the timer. Frozen or unavailable positions cannot reliably provide speed. GPS lag, road noise and Bluetooth latency affect the result.
 
 ## Sound design
 
-Choose the 911 Carrera GTS or 911 Turbo S with Fi Exhaust, the Skyline GT-R R32 with an HKS Super Drager or the Shelby GT500. Each preview, rev, driving layer and optional crackle comes from that car’s own exhaust demonstration. Driving adjusts pitch, tone and volume in response to RPM and throttle. See [SOUND.md](SOUND.md) for credits and limitations.
+Choose the 911 Carrera GTS or 911 Turbo S with Fi Exhaust, the Skyline GT-R R32 with an HKS Super Drager or the Shelby GT500. Each car has its own previews, revs and driving layers. The optional crackles use two shared field recordings. Driving adjusts pitch, tone and volume in response to RPM and throttle. See [SOUND.md](SOUND.md) for credits and limitations.
 
 - `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
 - `motor.js` plays the loop layers, shift cuts, stereo reflections and optional transients from `sounds.js`.
@@ -34,21 +34,20 @@ Run `node --test engine.test.cjs` with Node 22 or later and FFmpeg. For UI smoke
 
 The comparison is local. It includes matched WAVs and a single offline HTML player with embedded MP3s. Install NumPy, SciPy and FFmpeg with an MP3 encoder for the audio tools. Run from this checkout.
 
-With the local server running on port 8080, run the following commands. The first render uses the previous checkout. The routing test applies the stereo virtual rear path to that render and to the optional Cabin mix.
+With the local server running on port 8080, run the following commands. The first render uses the previous checkout. The routing test applies the stereo virtual rear path to the optional Cabin mix.
 
 ```sh
 mkdir -p ../listen/baseline
-git archive 5375e2e drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
-node ../listen/baseline/render.cjs ../listen/old
-python3 routing.py http://localhost:8080 ../listen/old ../listen/v8
-node render.cjs ../listen/v9
+git archive d2924da drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
+node ../listen/baseline/render.cjs ../listen/v9
+node render.cjs ../listen/v10
 MIX=cabin node render.cjs ../listen/cabin
 python3 routing.py http://localhost:8080 ../listen/cabin ../listen/rear
-python3 compare.py ../listen/v8 ../listen/v9 ../listen/player ../listen/rear
-python3 analyze.py ../listen/v8 ../listen/v9
+python3 compare.py ../listen/v9 ../listen/v10 ../listen/player ../listen/rear
+python3 analyze.py ../listen/v9 ../listen/v10
 ```
 
-Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 8, Exhaust and Cabin at the same timestamp. The final trial has two manual downshifts. Audio 8 used Race for that trial. Audio 9 uses Sport throughout. The source excerpts are independent demonstrations. The renderer accepts `CRACKLE=0` for Off, `CRACKLE=2` for Race and `VOLUME=100` to test the brightest setting. The output gain stays at unity for peak checks.
+Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 9, Exhaust and Cabin at the same timestamp. The final trial has two manual downshifts. Both versions use Sport throughout. The source excerpts are independent demonstrations. The renderer accepts `CRACKLE=0` for Off, `CRACKLE=2` for Race and `VOLUME=100` to test the brightest setting. The output gain stays at unity for peak checks.
 
 ## Firebase Hosting
 

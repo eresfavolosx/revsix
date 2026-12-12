@@ -59,7 +59,10 @@ class EngineSynth {
     // A stationary rev begins with the actual exhaust attack, at its original speed.
     if(!rpm)this.blip=null
     if(v[7]&&!this.drive[7]&&this.revs?.[model]){
+      // Only borrow the initial attack. The demonstrations include
+      // throttle lifts and even a second rev while the pedal stays down.
       this.blip=this.revs[model]
+      this.attackEnd=[.46,.52,.37,.48][model]
       this.blipPos=0
       this.blend=0
     }
@@ -105,6 +108,10 @@ class EngineSynth {
     const threshold=this.limits?.[model]*(level===2?.57:.62)
     const pulling=this.pullReady&&v[1]>.72&&this.drive[1]>.65&&!v[7]&&
       !changed&&this.drive[0]<threshold&&rpm>=threshold&&this.match<=0
+    // A manual shift can follow a pedal lift. Prioritize the shift even
+    // if an earlier pop is still sounding or the load has already fallen.
+    const highShift=changed&&Math.max(this.rpm,this.drive[0],down?v[9]||0:0)>
+      (this.limits?.[model]||7500)*.68
     if(!level||!rpm){this.burst=0;this.hit=null}
     else if(pulling&&!this.hit&&this.burst<=0){
       this.pullReady=false
@@ -113,15 +120,15 @@ class EngineSynth {
       this.next=.008
       this.strength=level===2?.78:.57
     }
-    else if((lifted||down||(changed&&(hard||v[1]>.48)))&&
+    else if(highShift||(lifted||down||(changed&&(hard||v[1]>.48)))&&
             (down?Math.max(this.rpm,v[9]||0)>this.limits[model]*.335:this.rpm>2450)){
       // Keep the actual decay. Never stamp a fixed number of percussion
       // hits over the downshift, or cut the engine level to make room.
-      if(!this.hit&&this.burst<=0){
+      if(highShift||(!this.hit&&this.burst<=0)){
         this.pull=false
         this.burst=.35
-        this.next=down?.17:changed?.105:.044
-        this.strength=(level===2?.32:.18)*(down?1.14:1)
+        this.next=down?.17:highShift?.047:changed?.105:.044
+        this.strength=(level===2?1.02:.65)*(highShift?1.28:down?1.12:1)
       }
     }
     this.drive=v
@@ -202,12 +209,13 @@ class EngineSynth {
         this.lastHit=previous<0?Math.floor(Math.random()*attacks.length):
           (previous+1+Math.floor(Math.random()*(attacks.length-1)))%attacks.length
         this.hit=attacks[this.lastHit]
+        this.hitGain=this.strength
         this.cursor=0
         this.burst=0
       }
       let pop=0
       if(this.hit){
-        pop=this.hit[this.cursor++]*this.strength
+        pop=this.hit[this.cursor++]*this.hitGain*(this.burst>0?Math.min(1,this.next/.012):1)
         if(this.cursor>=this.hit.length)this.hit=null
       }
       // The pitch drop and recorded torque return carry the shift. No
@@ -231,14 +239,15 @@ class EngineSynth {
         if(this.airPos>=this.release.length)this.release=null
       }
       if(this.blip){
-        const leftInClip=(this.blip.length-this.blipPos)*dt
-        const weight=this.drive[7]?Math.min(1,leftInClip/.13):0
+        const time=this.blipPos*dt
+        const fade=Math.max(0,Math.min(1,(this.attackEnd-time)/(this.attackEnd-.1)))
+        const weight=this.drive[7]?fade*fade*(3-2*fade):0
         this.blend+=(weight-this.blend)*dt*60
-        const mix=Math.min(this.blend,leftInClip/.025)
-        dry+=(this.blip[this.blipPos++]*1.06-dry)*mix
-        if(this.blipPos>=this.blip.length||(!this.drive[7]&&this.blend<.001))this.blip=null
+        // Preserve power during the handoff between unrelated waveforms.
+        const mix=this.blend
+        dry=(dry*(1-mix)+this.blip[this.blipPos++]*1.06*mix)/Math.sqrt(1-2*mix*(1-mix))
+        if(this.blipPos>=this.blip.length||(!weight&&mix<.001))this.blip=null
       }
-      dry+=pop
       // Lift the recording's upper midrange under load. The control follows
       // throttle and the volume slider, never instantaneous signal peaks.
       // Keep low frequencies in check and leave the source preview alone.
@@ -247,6 +256,8 @@ class EngineSynth {
       const aim=focus*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
       this.presence+=(aim-this.presence)*dt*16
       dry+=this.presence*(this.upper-this.bass-.08*this.bass)
+      // Preserve the recorded crackle without boosting its sharp leading edge.
+      dry+=pop
       // Exhaust is a centred, dry recording. The only output protection
       // here is a memoryless soft knee that cannot pump between hits.
       if(this.cabin<.0001){

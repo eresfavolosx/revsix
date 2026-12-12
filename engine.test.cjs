@@ -161,9 +161,9 @@ test('parked exhaust clips run at original speed, fade on release and reset on s
  }
 })
 
-test('each profile uses only its own exhaust transients and arms once per lift',()=>{
- const starts=new Set()
+test('each profile has distinct backfire choices and arms once per lift',()=>{
  for(const [id,car] of bank.cars.entries()){
+  const starts=new Set()
   assert.ok(car.hits.length>=3)
   for(const [t,d] of car.hits){
     assert.ok(!starts.has(t)&&d>0)
@@ -416,4 +416,49 @@ test('GPS acceleration holds load between fixes, settles on cruise and expires o
   fix(7000,12)
   assert.ok(g.acceleration(7600)<0)
   assert.equal(g.acceleration(14000),0)
+})
+test('held Rev settles onto the driving layers without replaying a recorded lift',()=>{
+  const random=Math.random
+  try{
+    for(const [id,car] of profiles.entries()){
+      let seed=42
+      Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+      const m=new EngineSynth(48000),d=new Drive(id)
+      m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+      const l=new Float32Array(800),r=l.slice()
+      let energy=0,prev
+      for(let i=0;i<300;i++){
+        m.set(d.step(1/60,false,false,true))
+        m.fill(l,r)
+        if(i<60)continue
+        assert.equal(m.blip,null)
+        assert.ok(m.rpm>car.limit*.94)
+        for(const x of l)energy+=x*x
+        if(i%6===5){
+          if(prev)assert.ok(Math.abs(10*Math.log10(energy/prev))<2,car.name)
+          prev=energy
+          energy=0
+        }
+      }
+    }
+  }finally{Math.random=random}
+})
+test('a high-RPM upshift after lifting gets its own backfire even with the first still playing',()=>{
+  for(const [id,car] of profiles.entries())for(const level of [0,1,2]){
+    const m=new EngineSynth(48000)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+    const render=(load,shift,lift,ms)=>{
+      m.set([car.limit*(shift?.57:.84),load,id,shift,lift,level,false,false,shift,0])
+      m.fill(new Float32Array(48*ms),new Float32Array(48*ms))
+    }
+    render(1,0,0,250)
+    render(0,0,1,95)
+    const first=m.hit
+    assert.equal(!!first,!!level)
+    render(0,1,1,80)
+    if(level){
+      assert.ok(m.hits[id].includes(m.hit))
+      assert.notEqual(first,m.hit)
+    }else assert.equal(m.hit,null)
+  }
 })
