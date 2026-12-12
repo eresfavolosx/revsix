@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0d">
+<title>Open Tesla Drive · Engine simulator</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6.2 5a9 9 0 1 0 11.6 0"/></symbol>
+<symbol id="gps" viewBox="0 0 24 24"><path d="M20.5 3.5 3 10.8l7.1 2.7 2.7 7.4Z"/></symbol>
+<symbol id="dial" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0zM12 14l5-6M5 11l1 .4M9 6l.5 1"/><circle cx="12" cy="14" r="1.2"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 5.8q6 6.2 0 12.4"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-7v10m4-14v18m4-15v12m4-10v8m4-6v4"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M4 5q-6 7 0 14m16-14q6 7 0 14M12 8v5m0 3v.1"/><circle cx="12" cy="12" r="7.4"/></symbol>
+<symbol id="accel" viewBox="0 0 24 24"><path d="m6 12 6-6 6 6M6 18l6-6 6 6"/></symbol>
+</svg>
+<div class="shell">
+<header>
+<div class="brand"><i></i>Open Tesla Drive</div>
+<nav aria-label="Driving mode"><button id="test" aria-pressed="true"><svg><use href="#dial"/></svg>Test drive</button><button id="road" aria-pressed="false"><svg><use href="#gps"/></svg>GPS drive</button></nav>
+<div class="tools"><button id="mute" aria-label="Mute sound"><svg><use href="#speaker"/></svg></button>
+<input type="range" id="volume" value="35" aria-label="Engine volume" min="0" max="100">
+<button id="help" aria-label="How to use"><svg><use href="#info"/></svg></button>
+<button id="expand" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg></button></div>
+</header>
+<main>
+<section class="garage" aria-label="Engine selection">
+<div class="identity"><button id="browse">Garage <span id="count">01 / 09</span>⌄</button>
+<div class="make" id="make">Porsche</div>
+<h1 id="model">911 GT3</h1>
+<div class="spec"><span id="spec">4.0 L flat-six</span><b></b><span id="trans">7-speed PDK</span><b></b><span id="limit">9,000 rpm</span></div>
+</div>
+<div class="studio"><div id="car" class="car" role="img" aria-label="Silver Porsche 911 GT3"></div></div>
+<div class="models" aria-label="Sound profiles">
+<button aria-pressed="true"><span class="car"></span>GT3</button>
+<button aria-pressed="false"><span class="car two"></span>Turbo S</button>
+<button aria-pressed="false"><span class="car three"></span>GT3 RS</button>
+</div>
+</section>
+<section class="cluster" aria-label="Instrument cluster">
+<div class="instrument">
+<svg id="tach" viewBox="0 0 440 385" aria-label="Tachometer" role="img">
+<defs>
+<linearGradient id="rim" x2="0" y2="1"><stop stop-color="#64676b"/><stop offset=".5" stop-color="#232629"/><stop offset="1" stop-color="#101114"/></linearGradient>
+<radialGradient id="face"><stop stop-color="#101114"/><stop offset="1" stop-color="#191b1e"/></radialGradient>
+</defs>
+<path id="bezel" stroke="url(#rim)" stroke-width="2" fill="url(#face)"/>
+<g id="scale"></g>
+<path id="live" stroke="#ff4839" stroke-width="8" fill="none"/>
+<g id="needle"><path d="M218 22h4l3 33-5 11-5-11Z" fill="#ff493b"/></g>
+</svg>
+<div class="readout"><div class="status" id="status">Engine off</div><strong id="rpm">0</strong><small>RPM</small></div>
+<div class="metrics"><button id="down" aria-label="Downshift" hidden>−</button><button id="up" aria-label="Upshift" hidden>+</button><button id="unit" aria-label="Switch speed units"><strong id="speed">0</strong><small id="units">MPH</small></button><div><strong id="gear">N</strong><small>Gear</small></div></div>
+</div>
+<div class="tune"><div><button id="auto" aria-pressed="true">Auto</button><button id="manual" aria-pressed="false">Manual</button></div>
+<button id="pops" aria-label="Cycle pops and crackles">Crackle <span>Sport</span></button></div>
+</section>
+</main>
+<div class="tray">
+<div class="hint" role="status" id="hint">Start the engine, then hold Gas to accelerate.</div>
+<div class="controls">
+<button id="start"><svg><use href="#power"/></svg><span>Start engine</span></button>
+<button id="rev" disabled><svg><use href="#wave"/></svg>Rev</button>
+<button id="brake" disabled><svg><use href="#stop"/></svg>Brake</button>
+<button id="gas" disabled><svg><use href="#accel"/></svg>Gas</button>
+<div id="gpsNotice" hidden><svg><use href="#gps"/></svg><span>Waiting for GPS</span></div>
+</div>
+</div>
+</div>
+<dialog id="catalog"><form method="dialog"><button aria-label="Close garage">×</button></form><h2>Garage</h2><div id="grid"></div></dialog>
+<dialog id="guide">
+<form method="dialog"><button aria-label="Close">×</button></form>
+<h2>Open Tesla Drive</h2>
+<p>Set up while parked. Keep the volume low enough to hear traffic, sirens and vehicle alerts. Keep your attention on the road.</p>
+<h3>Test drive</h3><p>Start the engine and hold Gas (↑) or Brake (↓). Release to coast. Hold Rev (space) at a standstill. Tap the speed to switch units.</p>
+<h3>Gearbox &amp; exhaust</h3><p>Choose Manual for the − and + paddles or use the left and right arrow keys. Downshifts that would exceed the redline are blocked. Switch back to Auto for hands-free driving. Tap Crackle to cycle through Off, Sport and Race. Rev above 2,500 RPM and release to hear the difference.</p>
+<h3>GPS drive</h3><p>Choose GPS drive and start the engine. Allow precise location when prompted. Your browser estimates speed locally and sends no coordinates to this app’s server. A weak or missing signal returns the engine to idle.</p>
+<p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
+<p class="fine">Independent open-source simulator. Synthesized from measured sound profiles with AI-generated car illustrations. Reference years and exhausts vary. The GT-R reference may be simulated. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">sound notes</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
+</dialog>
+<script src="motor.js"></script><script src="drive.js"></script><script src="app.js"></script>
+</body></html>

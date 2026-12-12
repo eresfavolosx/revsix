@@ -1,2 +1,42 @@
-# revsix
-Open Tesla Drive — an open-source, GPS-responsive engine sound simulator with nine synthesized car profiles, manual shifting and exhaust crackles.
+# Open Tesla Drive
+
+RevSix is an independent engine sound simulator for a foreground browser. It uses Web Audio and works without an account, billing integration, vehicle API or backend. The gauges are for entertainment. The app has no access to the actual drivetrain, brakes or external speaker.
+
+## Try it
+
+Run `python3 -m http.server 8080 --bind 127.0.0.1` and visit http://localhost:8080. For a single-file demo run `python3 standalone.py` and open the generated HTML in a modern browser. Use HTTPS for GPS outside localhost. The local file can use a legacy audio fallback.
+
+Set up while parked. Keep volume low enough to hear warnings. Use automatic mode on the road. Have a passenger handle changes. Some in-car browsers restrict media, geolocation or background execution. A phone connected over Bluetooth is another playback option. The page stops audio and GPS when hidden.
+
+- Choose Garage for all nine profiles. The three thumbnails switch cars within the current group.
+- Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
+- Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching drive modes stops playback and defaults to Auto.
+- Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect.
+- Select GPS drive, start and grant location. Reported speed takes precedence. When missing, usable sequential positions provide a distance estimate. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
+
+## Sound design
+
+The three Porsche 911 variants (GT3, Turbo S and GT3 RS), Toyota Supra Mk IV, Nissan Skyline GT-R R34, Mazda RX-7 FD, Honda NSX, classic Ford Mustang GT and Lexus LFA use synthesis informed by measured audio spectra. See [SOUND.md](SOUND.md) for reference links, generation differences and recording limitations. Tuning favors audible shifts at normal speeds. Figures are simulator settings. No commercial game audio, manufacturer recordings or TeslaSound code or samples are included.
+
+- `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
+- `motor.js` renders stereo PCM from pulse trains, bank harmonics, intake noise, resonant delays, boost, torque cuts, limiter and exhaust transients. Keep the voice table in the same order as the profiles.
+- `app.js` drives the dashboard, controls, permission lifecycle and Web Audio worklet. No coordinates leave the app or enter storage. Only the sound profile, volume, crackle and speed unit persist locally. Hosting providers and devices can still process ordinary network and location-service requests.
+
+## Tests
+
+Run `node --test engine.test.cjs` with Node 22 or later. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
+
+## Firebase Hosting
+
+No build step or Firebase SDK is required. The following creates an isolated new project and publishes only the staged static files to its default site. Use an available project ID. Stop if project creation fails and do not deploy over another site's contents.
+
+```sh
+npx --yes firebase-tools@15.39.0 login
+bash deploy-new.sh open-tesla-drive
+```
+
+To update the same dedicated project use `npx --yes firebase-tools@15.39.0 deploy --only hosting --project YOUR_PROJECT_ID`. Do not commit credentials or Firebase CLI login state.
+
+## License
+
+MIT. Car artwork is AI-generated for this project and included under the same terms to the extent the contributors hold rights. Brand names, marks and vehicle designs remain with their respective owners. No endorsement or affiliation with Tesla, Porsche, any other manufacturer or TeslaSound is implied.

@@ -1,0 +1,72 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {Drive,profiles,SpeedSensor}=require('./drive.js')
+const EngineSynth=require('./motor.js')
+for(const [id,profile] of profiles.entries()){
+ test(profile.name+' idle, rev, shift, coast, stop and stereo rendering',()=>{
+  let sim=new Drive(id), motor=new EngineSynth(48000)
+  let l=new Float32Array(800),r=new Float32Array(800), power=0,difference=0
+  function run(frames,gas=false,brake=false,rev=false){
+   for(let i=0;i<frames;i++){
+    motor.set(sim.step(1/60,gas,brake,rev))
+    motor.fill(l,r)
+    assert.ok(sim.rpm<=profile.limit)
+    for(let j=0;j<l.length;j++){
+     assert.ok(Math.abs(l[j])<1 && Math.abs(r[j])<1)
+     power+=l[j]**2
+     difference+=Math.abs(l[j]-r[j])
+    }
+   }
+  }
+  run(90)
+  assert.ok(Math.abs(sim.rpm-profile.idle)<25)
+  run(75,false,false,true)
+  assert.ok(sim.rpm>profile.limit*.94 && sim.speed===0)
+  run(600,true)
+  assert.ok(sim.gear>=Math.min(3,profile.gears.length-1))
+  const prev=sim.speed
+  run(40)
+  assert.ok(sim.speed<prev && sim.pop>0)
+  run(480,false,true)
+  assert.equal(sim.speed,0)
+  assert.ok(power>500 && difference>500)
+ })
+}
+test('GPS accuracy, stale readings, jitter, fallback and velocity',()=>{
+ const gps=new SpeedSensor()
+ const point=(timestamp,speed,latitude=0,accuracy=4)=>({timestamp,coords:{speed,latitude,longitude:0,accuracy}})
+ assert.equal(gps.read(12000),null)
+ assert.equal(gps.accept(point(13000,22,1,120)),false)
+ assert.equal(gps.accept(point(14000,20)),true)
+ assert.equal(gps.read(14001),72)
+ assert.equal(gps.read(20000),null)
+ assert.equal(gps.accept(point(21000,0.2)),true)
+ assert.equal(gps.read(21001),0)
+ assert.equal(gps.accept(point(22000,null,.0001)),true)
+ assert.ok(Math.abs(gps.read(22001)-40)<1)
+})
+test('manual holds gear at redline, refuses over-rev and out-of-range shifts',()=>{
+  const d=new Drive(3)
+  d.manual=true
+  assert.equal(d.shiftBy(-1),false)
+  for(let i=0;i<320;i++) d.step(1/60,true,false,false)
+  assert.equal(d.gear,0)
+  assert.equal(d.speed,68)
+  assert.equal(d.shiftBy(1),true)
+  for(let i=0;i<90;i++) d.step(1/60,true,false,false)
+  assert.equal(d.shiftBy(-1),false)
+  assert.equal(d.gear,1)
+  d.speed=45
+  assert.equal(d.shiftBy(-1),true)
+})
+test('crackle off silences the burst, sport and race respond to lift and shift',()=>{
+ for(const level of [0,1,2]){
+  const m=new EngineSynth(44100)
+  m.rpm=5100
+  m.set([5100,0,3,0,1,level])
+  assert.equal(m.burst>0,level>0)
+  m.burst=0
+  m.set([3900,1,3,1,1,level])
+  assert.equal(m.burst>0,level>0)
+ }
+})
