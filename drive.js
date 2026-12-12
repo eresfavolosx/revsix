@@ -1,12 +1,7 @@
 // Ratios and shift thresholds are tuned for audible changes at everyday speeds.
 const profiles = [
-  {make:'Porsche',name:'911 GT3', spec:'4.0 L flat-six', limit:9000, idle:940, gears:[67,107,151,194,240,282,318]},
-  {make:'Porsche',name:'911 Turbo', spec:'3.8 L twin-turbo flat-six', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330]},
-  {make:'Porsche',name:'911 GT3 RS', spec:'4.0 L flat-six', limit:9000, idle:1060, gears:[60,96,135,176,214,254,296]},
-  {make:'Nissan',name:'GT-R R34',spec:'2.6 L RB26 twin-turbo',limit:8000,idle:890,gears:[71,113,159,202,252,299]},
-  {make:'Ford',name:'Mustang GT',spec:'5.0 L crossplane V8',limit:6000,idle:740,gears:[73,124,166,210]},
-  {make:'Lexus',name:'LFA',spec:'4.8 L V10',limit:9000,idle:1010,gears:[83,128,172,219,270,325]},
   {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310]},
+  {make:'Porsche',name:'911 Turbo S', spec:'3.8 L · Fi Exhaust', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330]},
   {make:'Nissan',name:'GT-R R32',spec:'RB26 · HKS Super Drager',limit:8000,idle:900,gears:[70,115,171,225,274]},
   {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',limit:6250,idle:770,gears:[81,125,173,229,267,299]}
 ]
@@ -37,7 +32,8 @@ class Drive {
     const power=gps===null?+gas:Math.min(1,Math.max(0,accel/14+(speed>2?.19:0)))
     const blip=rev && speed<1 && !gas && !brake
     const demand=blip?1:power
-    if(this.load>.56 && demand<.2) this.pop++
+    if(demand>.56)this.armed=true
+    if(this.armed && demand<.2){this.pop++;this.armed=false}
     this.load+=(demand-this.load)*(1-Math.exp(-dt*10))
     const old=this.gear
     if(this.manual){/* Hold the selected gear. */}

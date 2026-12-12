@@ -18,7 +18,7 @@ test('every car has a recorded preview and three or more distinct layers',()=>{
 for(const [id,profile] of profiles.entries()){
  test(profile.name+' idle, rev, shift, coast, stop and stereo rendering',()=>{
   let sim=new Drive(id), motor=new EngineSynth(48000)
-  motor.set({pcm,cars:bank.cars,hits:bank.hits,limits:profiles.map(c=>c.limit)})
+  motor.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
   let l=new Float32Array(800),r=new Float32Array(800), power=0,difference=0
   function run(frames,gas=false,brake=false,rev=false){
    for(let i=0;i<frames;i++){
@@ -65,7 +65,7 @@ test('manual holds gear at redline, refuses over-rev and out-of-range shifts',()
   assert.equal(d.shiftBy(-1),false)
   for(let i=0;i<320;i++) d.step(1/60,true,false,false)
   assert.equal(d.gear,0)
-  assert.equal(d.speed,71)
+  assert.equal(d.speed,81)
   assert.equal(d.shiftBy(1),true)
   for(let i=0;i<90;i++) d.step(1/60,true,false,false)
   assert.equal(d.shiftBy(-1),false)
@@ -76,6 +76,7 @@ test('manual holds gear at redline, refuses over-rev and out-of-range shifts',()
 test('crackle off silences the burst, sport and race respond to lift and shift',()=>{
  for(const level of [0,1,2]){
   const m=new EngineSynth(44100)
+  m.set([5100,1,3,0,0,level])
   m.rpm=5100
   m.set([5100,0,3,0,1,level])
   assert.equal(m.burst>0,level>0)
@@ -143,9 +144,9 @@ test('clock units, old fixes and frozen positions',()=>{
 })
 
 test('parked exhaust clips run at original speed, fade on release and reset on stop',()=>{
- for(const id of [1,6,7,8]){
+ for(const id of [0,1,2,3]){
   const m=new EngineSynth(48000)
-  m.set({pcm,cars:bank.cars,hits:bank.hits,limits:profiles.map(c=>c.limit)})
+  m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
   const block=()=>m.fill(new Float32Array(4800),new Float32Array(4800))
   m.set([4200,1,id,0,0,0,false,true])
   block()
@@ -157,5 +158,20 @@ test('parked exhaust clips run at original speed, fade on release and reset on s
   m.set([0,0,id,0,0,0])
   block()
   assert.equal(m.hit,null)
+ }
+})
+
+test('each profile uses only its own exhaust transients and arms once per lift',()=>{
+ const starts=new Set()
+ for(const [id,car] of bank.cars.entries()){
+  assert.ok(car.hits.length>=3)
+  for(const [t,d] of car.hits){
+    assert.ok(!starts.has(t)&&d>0)
+    starts.add(t)
+  }
+  const drive=new Drive(id)
+  for(let n=0;n<120;n++)drive.step(1/60,true,false,false)
+  for(let n=0;n<60;n++)drive.step(1/60,false,false,false)
+  assert.equal(drive.pop,1)
  }
 })

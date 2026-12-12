@@ -14,13 +14,14 @@ class EngineSynth {
       const slice=([start,length])=>v.pcm.subarray(Math.round(start*this.rate),Math.round((start+length)*this.rate))
       this.cars=v.cars.map(c=>c.layers.map(([rpm,start,len])=>({rpm,data:slice([start,len])})))
       this.limits=v.limits
-      this.hits=v.hits.map(slice)
+      this.hits=v.cars.map(c=>c.hits.map(slice))
       this.revs=v.cars.map(c=>c.rev?slice(c.rev):null)
       return
     }
     const [rpm,,model,shift,pop,level]=v
     if(model!==this.model){
       this.blip=null
+      this.tone=0
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -34,10 +35,10 @@ class EngineSynth {
       this.blipPos=0
       this.blend=0
     }
-    const changed=shift!==this.drive[3]
+    const changed=shift!==this.drive[3]&&model===this.drive[2]
     if(changed)this.cut=.105
     if(!level||!rpm){this.burst=0;this.hit=null}
-    else if((changed||pop!==this.drive[4])&&this.rpm>2450){
+    else if((changed||(model===this.drive[2]&&pop!==this.drive[4]))&&this.rpm>2450){
       this.burst=changed?.1:level===2?.46:.23
       this.next=.025+Math.random()*.04
     }
@@ -67,7 +68,8 @@ class EngineSynth {
       this.burst-=dt
       this.next-=dt
       if(this.burst>0&&this.next<=0){
-        this.hit=this.hits[Math.floor(Math.random()*this.hits.length)]
+        const attacks=this.hits[model]
+        this.hit=attacks[Math.floor(Math.random()*attacks.length)]
         this.cursor=0
         this.pitch=.95+Math.random()*.09
         this.strength=(level===2?.69:.34)*(.6+.4*Math.random())
@@ -81,7 +83,10 @@ class EngineSynth {
       }
       const target=(.69+.42*f+.56*this.load)*(this.cut>0?.32:limiter?.83:1)
       this.gain+=(target-this.gain)*dt*72
-      let dry=engine*this.gain+pop
+      // Throttle lift softens the bright upper exhaust harmonics while the
+      // fundamental continues to follow road speed through the selected gear.
+      this.tone+=(engine-this.tone)*Math.min(1,(5600+f*9000+this.load*16800)*dt)
+      let dry=(this.tone+(engine-this.tone)*(.21+.72*this.load))*this.gain+pop
       if(this.blip){
         const leftInClip=(this.blip.length-this.blipPos)*dt
         const weight=this.drive[7]?Math.min(1,leftInClip/.13):0

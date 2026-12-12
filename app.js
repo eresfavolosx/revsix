@@ -7,8 +7,8 @@ const get=key=>{try{return localStorage.getItem('otd-'+key)}catch{return null}}
 const pedals=['gas','brake','rev']
 const points=new Map(), keys=new Set()
 const active=id=>keys.has(id)||[...points.values()].includes(id)
-const order=[6,7,8,0,1,2,3,4,5]
-let index=get('recordedCar')!==null&&!!profiles[Number(get('recordedCar'))]?Number(get('recordedCar')):6
+const order=profiles.map((_,i)=>i)
+let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
 let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=5'
@@ -78,7 +78,7 @@ async function prepareAudio(){
     node.onaudioprocess=({outputBuffer:b})=>motor.fill(b.getChannelData(0),b.getChannelData(1))
     node.send=v=>motor.set(v)
   }
-  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,hits:audioBank.hits,limits:profiles.map(c=>c.limit)})
+  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,limits:profiles.map(c=>c.limit)})
   node.connect(master)
 }
 const polar=(angle,r)=>[220+r*Math.sin(angle*Math.PI/180),218-r*Math.cos(angle*Math.PI/180)]
@@ -123,11 +123,11 @@ function select(i){
   stopPreview()
   const car=profiles[i]
   index=i
-  save('recordedCar',i)
+  save('exhaustCar',i)
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
-  $('count').textContent='0'+(order.indexOf(i)+1)+' / 09'
+  $('count').textContent='0'+(order.indexOf(i)+1)+' / 04'
   models.forEach((b,pos)=>{
     const j=order[pos]
     b.setAttribute('aria-pressed',i===j)
@@ -138,15 +138,15 @@ function select(i){
   $('model').textContent=car.name
   $('model').classList.toggle('long',car.name.length>12)
   $('spec').textContent=car.spec
-  $('trans').textContent=car.gears.length+'-speed'+(i<3||i===6?' PDK':'')
+  $('trans').textContent=car.gears.length+'-speed'+(i<2?' PDK':'')
   $('limit').textContent=fmt(car.limit)+' rpm'
   $('car').className=picture(i)
   $('car').setAttribute('aria-label',car.make+' '+car.name)
   scale()
   render()
 }
-const short=['GT3','Turbo','GT3 RS','R34','Mustang','LFA','GTS Fi','R32 HKS','GT500']
-function picture(i){i=[0,1,2,4,7,8,1,4,7][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+const short=['GTS Fi','Turbo S','R32 HKS','GT500']
+function picture(i){i=[1,0,4,7][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
 order.forEach(i=>{
   const profile=profiles[i]
   const btn=document.createElement('button')
