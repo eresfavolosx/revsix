@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=6'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=7'
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -215,7 +215,7 @@ function startGPS(){
   gpsText('Waiting for GPS')
   $('hint').textContent='Allow precise location. Speed is processed on this device.'
   if(!navigator.geolocation||!window.isSecureContext){gpsError='GPS needs HTTPS. Switch to Test drive.';return}
-  let denied=false, pending=false
+  let denied=false, pending=0
   function receive(pos){
     if(current!==sensor||denied)return
     if(sensor.accept(pos,Date.now()))gpsError=''
@@ -245,13 +245,13 @@ function startGPS(){
     if(denied||current!==sensor)return
     const now=Date.now()
     if(now-Math.max(started,sensor.seen)>12000){started=now;subscribe()}
-    if(denied||pending||now-sensor.time<1500||!geo.getCurrentPosition)return
-    pending=true
+    if(denied||(pending&&now-pending<6000)||now-sensor.time<1500||!geo.getCurrentPosition)return
+    pending=now
     alternate=!alternate
     try{
-      geo.getCurrentPosition(pos=>{pending=false;receive(pos)},e=>{pending=false;failed(e)},
+      geo.getCurrentPosition(pos=>{if(pending===now){pending=0;receive(pos)}},e=>{if(pending===now){pending=0;failed(e)}},
         {...options,enableHighAccuracy:!alternate,timeout:3500})
-    }catch{pending=false;failed({code:2})}
+    }catch{pending=0;failed({code:2})}
   },1000)
 }
 function switchMode(next){
@@ -286,11 +286,12 @@ function loop(now){
   if(road){
     const value=sensor.read(Date.now())
     speed=value??0
+    const held=value>0&&Date.now()-sensor.time>=5500
     const weak=sensor.accuracy>65&&sensor.source==='waiting'
-    const msg=weak&&value!==null?'Weak GPS':value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
+    const msg=held?'GPS · Last speed':weak&&value!==null?'Weak GPS':value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
     if($('gpsNotice').querySelector('span').textContent!==msg) gpsText(msg)
     const info=sensor.fixes+' fixes · '+(sensor.accuracy===null?'unknown accuracy':'±'+Math.round(sensor.accuracy)+' m')+' · '+(sensor.seen?Math.max(0,Math.floor((Date.now()-sensor.seen)/1000))+'s ago':'no fresh data')
-    const hint=gpsError.startsWith('Location denied')||gpsError.startsWith('GPS needs')?gpsError:info+' · '+(value===null?'Retrying location':sensor.source==='waiting'?sensor.changes?'Checking motion':'No movement yet':sensor.source==='estimated'?'From positions':'From GPS speed')
+    const hint=gpsError.startsWith('Location denied')||gpsError.startsWith('GPS needs')?gpsError:info+' · '+(value===null?'Retrying location':held?'Waiting for next fix':sensor.source==='waiting'?sensor.changes?'Checking motion':'No movement yet':sensor.source==='estimated'?'From positions':'From GPS speed')
     if($('hint').textContent!==hint)$('hint').textContent=hint
   }
   const brake=!road&&active('brake')

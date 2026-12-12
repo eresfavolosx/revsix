@@ -216,3 +216,113 @@ test('Race is louder than Sport without changing idle gain or clipping',()=>{
   }
  }finally{Math.random=random}
 })
+
+test('every driving take is routed and the RPM maps are ordered',()=>{
+  for(const car of bank.cars){
+    const used=new Set()
+    assert.equal(car.lanes.length,3)
+    for(const lane of car.lanes){
+      let last=0
+      for(const [rpm,id] of lane){
+        assert.ok(car.layers[id]?.[5]>0 && rpm>last)
+        last=rpm
+        used.add(id)
+      }
+    }
+    assert.equal(used.size,car.layers.length)
+  }
+})
+test('manual downshift blips before two Sport or four Race attacks, Off stays clean',()=>{
+  for(const [id,profile] of profiles.entries())for(const level of [0,1,2]){
+    const m=new EngineSynth(48000),d=new Drive(id)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+    d.manual=true
+    d.crackle=level
+    d.speed=80
+    d.gear=d.previousGear=2
+    d.rpm=80/profile.gears[2]*profile.limit
+    const left=new Float32Array(480),right=left.slice()
+    const run=()=>{
+      m.set(d.step(.01,false,false,false))
+      m.fill(left,right)
+      assert.ok(left.every(x=>Math.abs(x)<=.876)&&right.every(x=>Math.abs(x)<=.876))
+    }
+    for(let n=0;n<25;n++)run()
+    assert.ok(d.shiftBy(-1))
+    const events=[]
+    let previous=m.lastHit
+    for(let n=0;n<85;n++){
+      run()
+      if(n===4)assert.ok(m.match>0)
+      if(previous!==m.lastHit){events.push(n);previous=m.lastHit}
+    }
+    assert.equal(events.length,level*2)
+    if(level)assert.ok(events[0]>=12)
+  }
+})
+test('Auto settles at cruise, kicks down under load and avoids hunting on noisy fixes',()=>{
+  for(let id=0;id<4;id++){
+    const sim=new Drive(id)
+    function hold(seconds,speed){
+      for(let i=0;i<60*seconds;i++)sim.step(1/60,false,false,false,speed)
+    }
+    for(let i=0;i<=8;i++)hold(1,10*i)
+    hold(5,80)
+    const gear=sim.gear, changes=sim.shift
+    assert.ok(gear>=3)
+    for(let i=0;i<8;i++)hold(1,80+(i%2?1:-1))
+    assert.equal(sim.shift,changes)
+    hold(.4,96)
+    assert.ok(sim.gear<gear)
+    assert.ok(sim.rpm<profiles[id].limit)
+  }
+})
+test('spring settles identically at different display frame rates',()=>{
+  for(let id=0;id<4;id++){
+    const trace=hz=>{
+      const d=new Drive(id)
+      let peak=0
+      for(let i=0;i<hz;i++){
+        d.compliance(1/hz,1,0)
+        peak=Math.max(peak,Math.abs(d.twist))
+      }
+      // At 10 Hz the first sample can fall after the rebound peak.
+      if(hz===120)assert.ok(peak>45)
+      assert.ok(peak<120&&Math.abs(d.twist)<.01)
+      return d.twist
+    }
+    assert.ok(Math.abs(trace(10)-trace(120))<1e-8)
+  }
+})
+test('sparse GPS learns a stable cadence, labels held values and times out',()=>{
+  for(const speed of [0,null,10]){
+    const g=new SpeedSensor()
+    for(let i=0;i<5;i++)g.accept({timestamp:1000+i*7000,coords:{speed,accuracy:6,latitude:i*70/111195,longitude:0}})
+    assert.ok(Math.abs(g.read(35900)-36)<.01)
+    assert.equal(g.read(38000),null)
+    assert.equal(g.source,speed?'reported':'estimated')
+  }
+})
+test('mixed timestamps, missing accuracy, cached readings and conflicting providers',()=>{
+  const t=1800000000000,g=new SpeedSensor()
+  const send=(stamp,received,speed,accuracy)=>g.accept({timestamp:stamp,coords:{speed,accuracy,latitude:18,longitude:-66}},received)
+  assert.ok(send(t*1000,t,12,4))
+  assert.ok(send((t+1000)*1e6,t+1000,12,4))
+  assert.ok(send(4200,t+2000,12,4))
+  assert.equal(send(4200,t+3000,12,4),false)
+  assert.equal(send(t-6600,t+4000,12,4),false)
+  assert.equal(g.stale,2)
+  assert.equal(send(undefined,t+5000,8),false)
+  assert.ok(send(undefined,t+6000,8))
+  assert.equal(g.read(t+6000),28.8)
+  assert.equal(send(t+7000,t+7000,0,700),false)
+})
+test('light cruise upshifts do not trigger a bang or turbo release',()=>{
+  const m=new EngineSynth(48000)
+  m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+  m.set([3850,.19,1,0,0,2,false,false,3,3850])
+  m.fill(new Float32Array(9600),new Float32Array(9600))
+  m.set([3450,.19,1,1,0,2,false,false,4,3450])
+  assert.equal(m.release,null)
+  assert.ok(m.burst<=0)
+})

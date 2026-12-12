@@ -10,9 +10,9 @@ Set up while parked. Keep volume low enough to hear warnings. Use automatic mode
 
 - Select a car and tap Play recording with the engine off to hear an excerpt at its original speed.
 - Start engine and hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
-- Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
-- Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect.
-- Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. When updates stall the app alternates location accuracy modes and restarts the watch. Coarse speed or sparse position changes need confirmation. After parking, stop the engine to review the session summary. Poor fixes are filtered and the simulation decays to idle after 5.5 seconds without valid speed. GPS lag, road noise and Bluetooth latency affect the result.
+- Auto shifts according to load and acceleration, settles into a higher gear at cruise and kicks down when acceleration resumes. Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
+- Cycle Crackle between Off, Sport and Race. Release the throttle above 2,500 rpm or shift under load to hear the effect. A higher-RPM downshift rev-matches first, then plays up to two attacks in Sport or four in Race.
+- Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. When updates stall the app alternates location accuracy modes and restarts the watch. Coarse speed or sparse position changes need confirmation. After parking, stop the engine to review the session summary. Speed expires after 5.5 seconds by default. After two consistent slow intervals between moving fixes, GPS · Last speed labels a held value until the expected interval plus 1.5 seconds, capped at 13.5 seconds. A stale incoming fix cannot restart the timer. Frozen or unavailable positions cannot reliably provide speed. GPS lag, road noise and Bluetooth latency affect the result.
 
 ## Sound design
 
@@ -25,6 +25,21 @@ Choose the 911 Carrera GTS or 911 Turbo S with Fi Exhaust, the Skyline GT-R R32 
 ## Tests
 
 Run `node --test engine.test.cjs` with Node 22 or later and FFmpeg. For UI smoke tests, install Python Playwright with Chromium, start the local server above and run `python3 smoke.py http://localhost:8080`. Browser tests inject simulated location events. Physical vehicle playback and GPS require separate validation.
+
+## Audio comparison
+
+The comparison is local. It includes matched WAVs and a single offline HTML player with embedded MP3s. Install NumPy, SciPy and FFmpeg with an MP3 encoder for the audio tools. Run from this checkout.
+
+```sh
+mkdir -p ../listen/baseline
+git archive 22a0898 drive.js motor.js sounds.js | tar -x -C ../listen/baseline
+node render.cjs ../listen/v6 ../listen/baseline
+node render.cjs ../listen/v7
+python3 compare.py ../listen/v6 ../listen/v7 ../listen/player
+python3 analyze.py ../listen/v6 ../listen/v7
+```
+
+Open `../listen/player/Tesla Gas - Listen.html`. Select a car and compare A and B at the same timestamp. The last trial starts in third for two manual downshifts with Race enabled. Both renders use the same driver inputs. Shift points and simulated vehicle speeds can differ. The original excerpts are independent demonstrations.
 
 ## Firebase Hosting
 

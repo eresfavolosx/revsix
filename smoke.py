@@ -1,6 +1,16 @@
 """Run against the local dev server with Playwright and Chromium."""
-import os, shutil, sys
+import os, sys, time
 from playwright.sync_api import sync_playwright
+def wait_for(page, expression, timeout=10000):
+    # Playwright wait_for_function evaluates strings inside the site's CSP.
+    # Poll from the test runner so Hosting can keep its strict policy.
+    until=time.monotonic()+timeout/1000
+    while time.monotonic()<until:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(60)
+    raise AssertionError(expression)
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROME_BIN'),args=['--no-sandbox'])
     url=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8847'
@@ -21,7 +31,7 @@ with sync_playwright() as pw:
         print(width,page.evaluate('[document.body.scrollWidth,document.body.scrollHeight]'))
         assert page.evaluate('document.body.scrollWidth')<=width
         page.click('#listen')
-        page.wait_for_function("document.querySelector('#listen').textContent.includes('Stop recording')")
+        wait_for(page, "document.querySelector('#listen').textContent.includes('Stop recording')")
         page.click('#listen')
         page.click('#start')
         page.wait_for_selector('.on')
@@ -67,7 +77,7 @@ with sync_playwright() as pw:
         page.click('#unit')
         page.click('#road')
         assert page.inner_text('#start')=='Stop engine'
-        page.wait_for_function("window.watchTest!==null")
+        wait_for(page, "window.watchTest!==null")
         page.evaluate("""() => {
           const now=Date.now()
           for(let i=0;i<3;i++)watchTest.ok({coords:{speed:0,accuracy:5,latitude:18+i*.0001,longitude:-66},timestamp:now-2000+i*1000})
@@ -79,8 +89,8 @@ with sync_playwright() as pw:
         page.wait_for_timeout(1300)
         assert 65<=int(page.inner_text('#speed'))<=73
         if width==1366:
-            page.wait_for_function("!!window.retryGPS",timeout=8000)
-            page.wait_for_function("document.querySelector('#gpsNotice').innerText.includes('Retrying')",timeout=8000)
+            wait_for(page, "!!window.retryGPS",timeout=8000)
+            wait_for(page, "document.querySelector('#gpsNotice').innerText.includes('Retrying')",timeout=8000)
             page.evaluate("retryGPS({coords:{speed:10,accuracy:5},timestamp:Date.now()})")
             page.wait_for_timeout(500)
             assert "Live" in page.inner_text("#gpsNotice")
@@ -89,6 +99,25 @@ with sync_playwright() as pw:
         assert 'denied' in page.inner_text('#hint')
         page.click('#start')
         assert page.evaluate('window.cleared')
+        assert 'position changes' in page.inner_text('#hint') and 'peak' in page.inner_text('#hint')
+        if width==1366:
+            # Replay a coarse provider with no velocity, a seven-second
+            # cadence and relative timestamps, without waiting 35 seconds.
+            page.click('#start')
+            page.wait_for_selector('.on')
+            page.evaluate("""() => {
+              const start=Date.now()
+              for(let i=0;i<5;i++){
+                Date.now=()=>start+7000*i
+                watchTest.ok({coords:{speed:null,accuracy:95,latitude:18+70*i/111195,longitude:-66},timestamp:100+7000*i})
+              }
+              Date.now=()=>start+34500
+            }""")
+            wait_for(page, "document.querySelector('#gpsNotice').innerText.includes('Last speed')")
+            page.wait_for_timeout(1200)
+            assert 34<=int(page.inner_text('#speed'))<=37
+            page.click('#start')
+            assert '5 fixes' in page.inner_text('#hint') and '4 position changes' in page.inner_text('#hint')
         page.reload()
         assert page.inner_text('h1')=='Shelby GT500'
         assert not errors,errors

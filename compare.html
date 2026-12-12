@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tesla Gas · Exhaust comparison</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#111215;color:#f7f7f8;font:16px/1.45 system-ui}
+main{max-width:780px;margin:auto;padding:6vh 20px} h1{margin:.4em 0;font-size:clamp(31px,6vw,55px);letter-spacing:-.05em}
+header,small{font:600 13px ui-monospace,monospace;letter-spacing:.08em;color:#ff836f}
+nav,section{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}button{background:#26272c;border:1px solid #414249;padding:13px 16px;color:inherit;border-radius:9px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#ff7057;color:#170f0d;border-color:#ff7057;font-weight:650}
+nav button{flex:auto}button:hover{border-color:#ff9986}audio{width:100%;margin:8px 0}
+p,footer{color:#c2c5cc}footer{font-size:13px;border-top:1px solid #36373a;margin-top:28px;padding-top:18px}a{color:#ff9986}
+</style>
+<main>
+<header>TESLA GAS &nbsp; / &nbsp; AUDIO 07</header>
+<h1>Exhaust comparison</h1>
+<p>Start low. Switch between versions during playback to keep your place. Both drives use the same inputs and are matched to −17 LUFS. Gear timing varies.</p>
+<nav id="cars" aria-label="Car"></nav>
+<section id="takes" aria-label="Recording">
+<button data-key="v6">A · Before</button><button data-key="v7">B · After</button><button data-key="ref">Original recording</button>
+</section>
+<audio controls preload="auto" id="sound"></audio>
+<p id="now" aria-live="polite"></p>
+<small>JUMP TO A DRIVING EVENT</small>
+<section id="events">
+<button data-time="0">Start &amp; idle</button><button data-time="1.9">Auto pull</button>
+<button data-time="6.6">Lift</button><button data-time="10.8">Cruise</button>
+<button data-time="13.7">Brake &amp; downshift</button><button data-time="19">Manual redline</button>
+<button data-time="31.7">Race · 3 → 2 → 1</button>
+</section>
+<footer>The original is a separate excerpt at source speed. It has its own level and timing. Jump buttons return to the selected drive.
+<p id="source"></p>Trimmed, filtered and remixed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md">Recording notes</a></footer>
+</main>
+<script>
+const tracks=/*RECORDINGS*/[]
+const $=id=>document.getElementById(id),sound=$('sound')
+let car=0,key='v7',drive=key,position=0
+function load(next,seek,play){
+  key=next
+  if(key!=='ref')drive=key
+  const t=tracks[car]
+  sound.src=t[key]
+  sound.currentTime=seek
+  for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
+  for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
+  $('now').textContent=t.title+' · '+({v6:'Version 6',v7:'Version 7',ref:'Original excerpt'})[key]
+  const link=document.createElement('a')
+  link.href=t.credit[1]
+  link.textContent=t.credit[0]
+  $('source').replaceChildren(link)
+  if(play)sound.play().catch(e=>{if(e.name!=='AbortError')$('now').textContent='Press play to resume.'})
+}
+function switchTrack(i,next){
+  if(key!=='ref')position=sound.ended?0:sound.currentTime
+  car=i
+  load(next,next==='ref'?0:position,!sound.paused)
+}
+tracks.forEach((t,i)=>{
+  const b=document.createElement('button')
+  b.textContent=t.title
+  b.onclick=()=>switchTrack(i,key)
+  $('cars').append(b)
+})
+for(const b of $('takes').children)b.onclick=()=>switchTrack(car,b.dataset.key)
+for(const b of $('events').children)b.onclick=()=>load(drive,+b.dataset.time,true)
+sound.volume=.45
+if(tracks.length)load(key,0,false)
+else $('now').textContent='Use compare.py to embed the renders in this template.'
+</script></html>

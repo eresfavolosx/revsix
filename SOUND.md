@@ -15,14 +15,29 @@ The recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by
 
 Play recording preserves source timing. The excerpts are trimmed, converted to mono, high-pass filtered, adjusted for level and faded. The bank is encoded at 44.1 kHz and 160 kbps MP3. Re-encoding cannot restore detail lost in the source.
 
-Rev begins at the original playback rate. Driving blends four or five pitch-adjusted sections from that car. A lower throttle setting softens upper harmonics. The optional crackle effect uses short, edited transients from the selected recording. Their physical cause is unverified. Switch crackle off to hear the driving layers alone.
+Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. A lower throttle setting softens upper harmonics. The optional crackle effect uses short, edited transients from the selected recording. Their physical cause is unverified. Switch crackle off to hear the driving layers alone.
 
 ## Rebuild
 
 Install FFmpeg, Python, NumPy and SciPy. Download the four files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus`. The script lists all cut times and generates sounds.js.
 
-## Looping and crackle
+## Audio 7
 
-Each layer uses five alternate restart points chosen by normalized waveform correlation. A smooth crossfade compensates for the similarity of the overlapping signals. Cubic interpolation and a small timing variation reduce repetitive playback at steady RPM. The RPM blend bands and the pitch reference for each clip are calibrated separately. Pitch is still estimated from the recording.
+The builder follows a hand-annotated exhaust order through each excerpt. A local phase estimate refines the pitch contour before variable-rate resampling. Each layer selects five alternate restart points by normalized waveform correlation. The worklet uses cubic interpolation, smooth crossfades with correlation-dependent gain, and slow timing variation. Difficult cuts can have low correlation. The calibration is estimated, and several notes require substantial transposition.
 
-Sport and Race emphasize the attack while briefly reducing the engine underneath. The player avoids repeating the same attack consecutively. The master volume is unchanged. Start at low volume, especially on Race.
+The Turbo S uses a filtered air band from the rising rev and three short release excerpts. The origin of the hiss is unverified. No separate valve sounds were added to the other cars. Cabin reflections are short and asymmetric, with linked compression and a soft peak limiter. The spring is a damped model of drivetrain compliance under torque changes, tuned by ear. It does not model wheel travel or change the car's suspension.
+
+Crackle uses four short attacks from each recording, filtered and shaped with a decaying reflection response. Their physical cause is unknown. Downshifts above 33.5% of redline trigger a rev-match and a diminishing series of attacks. A new shift may interrupt the series. Start low, especially in Race.
+
+### Listening and measurements
+
+The v6 comparison uses commit `22a0898`. The 37.7-second stereo renders run at 48 kHz. Compare the 11–14 s cruise, 22.25–23 s limiter and 32.5 s and 34.2 s manual downshifts. The offline player matches the drives to about −17 LUFS with a constant gain per file. The original source previews have separate timing and levels.
+
+| Car | Peak repetition v6 → v7 | Redline dominant Hz v6 → v7 | v7 true peak dBTP | Listening notes |
+| --- | --- | --- | --- | --- |
+| GTS | 0.34 → 0.22 | 372 → 375 | −1.16 | Strong running pull. Less cyclic revving during cruise, some remaining swell. |
+| Turbo S | 0.42 → 0.21 | 293 → 355 | −1.16 | Hiss now follows throttle release. Short free revs still sound coarse at high load. |
+| R32 | 0.57 → 0.34 | 197 → 400 | −1.17 | Much smoother note. Limited upper harmonics give the source and simulation a muted tone. |
+| GT500 | 0.82 → 0.37 | 333 → 416 | −1.15 | Stronger growl under power. Wind and shifting resonances remain audible. |
+
+Repetition is the maximum correlation of mean-centred log power across six bands at lags of 0.25–1.5 s during that cruise. Lower similarity can reflect different noise or shift timing. This small test is not a realism score. Dominant Hz is the median strongest 35–750 Hz spectral peak, which can jump between harmonics. For example, the Turbo S cruise peak varied more in v7. The reference recordings contain unsynchronized revs and no verified RPM trace. No in-car listening or physical GPS validation is implied. See the comparison commands in README.md.
