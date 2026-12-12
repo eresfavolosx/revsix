@@ -44,7 +44,7 @@ function load(next,seek,play){
   sound.currentTime=seek
   for(const [i,b] of [...$('cars').children].entries())b.setAttribute('aria-pressed',i===car)
   for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.key===key)
-  $('now').textContent=t.title+' · '+({before:'Audio 10 · Exhaust · Sport',exhaust:'Audio 11 · Exhaust · Sport',cabin:'Audio 11 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
+  $('now').textContent=t.title+' · '+({before:'Audio 10 · Exhaust · Sport',exhaust:'Audio 12 · Exhaust · Sport',cabin:'Audio 12 · Cabin · virtual rear · Sport',ref:'Original excerpt'})[key]
   const link=document.createElement('a')
   link.href=t.credit[1]
   link.textContent=t.credit[0]

@@ -463,3 +463,32 @@ test('a high-RPM upshift after lifting gets its own backfire even with the first
     }else assert.equal(m.hit,null)
   }
 })
+test('high-speed lift spaces out recorded pulses and cancels them on renewed throttle',()=>{
+  const random=Math.random
+  try{
+    Math.random=()=>.4
+    for(const [id,car] of profiles.entries()){
+      for(const resume of [false,true]){
+        const m=new EngineSynth(48000)
+        m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+        const update=(load,pop,seconds)=>{
+          m.set([.82*car.limit,load,id,0,pop,2,false,false,1,0])
+          const l=new Float32Array(480),r=l.slice()
+          const hits=[]
+          for(let i=0;i<seconds*100;i++){
+            const prev=m.lastHit
+            m.fill(l,r)
+            if(prev!==m.lastHit)hits.push(i)
+          }
+          return hits
+        }
+        update(1,0,.5)
+        assert.equal(update(0,1,.25).length,1)
+        const after=update(resume?1:0,1,1.5)
+        if(resume)assert.equal(after.length,0)
+        else assert.ok(after.length>=1&&after.length<=5)
+        assert.ok(m.overrun<=0)
+      }
+    }
+  }finally{Math.random=random}
+})

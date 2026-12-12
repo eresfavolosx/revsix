@@ -50,6 +50,12 @@ class EngineSynth {
       this.release=null
       this.lastHit=-1
       this.pullReady=true
+      this.overrun=0
+      // Delay and spacing are tuned separately for the flat sixes, RB26
+      // and V8. Preserve the original playback rate of each pressure pulse.
+      this.shiftLength=[.085,.079,.147,.158][model]
+      this.interval=[.32,.39,.25,.44][model]
+      this.accent=[1,.88,.94,1.05][model]
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -73,7 +79,6 @@ class EngineSynth {
     if(changed){
       const fraction=(v[9]||this.rpm)/(this.limits?.[model]||7500)
       const force=down?Math.min(1,Math.max(0,(fraction-.25)*3)):Math.max(v[1],this.drive[1])
-      this.shiftLength=model<2?.088:.14
       this.cut=!down&&hard?this.shiftLength:0
       this.match=down&&fraction>.22?.205:0
       // Use a single take from this car at natural speed. Bring it in as
@@ -112,6 +117,13 @@ class EngineSynth {
     // if an earlier pop is still sounding or the load has already fallen.
     const highShift=changed&&Math.max(this.rpm,this.drive[0],down?v[9]||0:0)>
       (this.limits?.[model]||7500)*.68
+    // A new gear or throttle application cancels the remaining coast
+    // events. Only a real lift arms them, never a downshift by itself.
+    if(!level||!rpm||changed||v[1]>.37&&!lifted)this.overrun=0
+    if(level&&rpm&&lifted&&!changed&&this.rpm>this.limits?.[model]*.49){
+      this.overrun=level===2?1.36:.81
+      this.waitPop=this.interval*(1.08+.47*Math.random())
+    }
     if(!level||!rpm){this.burst=0;this.hit=null}
     else if(pulling&&!this.hit&&this.burst<=0){
       this.pullReady=false
@@ -125,11 +137,11 @@ class EngineSynth {
       // Keep the actual decay. Never stamp a fixed number of percussion
       // hits over the downshift, or cut the engine level to make room.
       if(highShift||(!this.hit&&this.burst<=0)){
-        this.pull=changed&&!down
+        this.pull=changed?!down:level===1
         this.burst=.35
         this.next=down?.16:changed?this.shiftLength*.38:.065
         const intensity=Math.min(1,Math.max(this.rpm,v[9]||0)/(this.limits?.[model]||7500))
-        this.strength=(level===2?.90:.56)*(.62+.42*intensity)*(this.pull?1.35:.89)
+        this.strength=(level===2?.90:.56)*(.62+.42*intensity)*this.accent*(changed&&!down?1.36:.93)
       }
     }
     this.drive=v
@@ -204,6 +216,19 @@ class EngineSynth {
       this.cut-=dt
       this.burst-=dt
       this.next-=dt
+      if(this.overrun>0){
+        this.overrun-=dt
+        this.waitPop-=dt
+        if(f<.31)this.overrun=0
+        if(this.waitPop<=0&&this.overrun>0&&!this.hit&&this.burst<=0){
+          this.pull=true
+          this.next=0
+          this.burst=.04
+          this.strength=this.accent*(this.drive[5]===2?.70:.49)*(.45+.55*f)*
+            (.56+.44*Math.min(1,this.overrun))
+          this.waitPop=this.interval*(.82+.89*Math.random())/Math.max(.55,f)
+        }
+      }
       if(this.burst>0&&this.next<=0){
         const attacks=(this.pull?this.pulls:this.hits)[model]
         const previous=this.lastHit
@@ -227,7 +252,9 @@ class EngineSynth {
       this.gain+=(target-this.gain)*dt*(this.gain<.3?54:16)
       this.tone+=(engine-this.tone)*Math.min(1,(5000+f*7000+throttle*12100)*dt)
       const dark=(this.tone-engine)*(.955-.53*throttle)
-      let dry=(engine+dark*this.cabin)*this.gain
+      // A brief torque interruption follows the shift, independently of
+      // the accent gain. Never let the level of a pop drive the engine.
+      let dry=(engine+dark*this.cabin)*this.gain*(1-.18*gap*gap)
       if(this.shiftClip){
         if(this.shiftPos>=0)dry+=this.shiftClip[this.shiftPos]*this.shiftGain
         if(++this.shiftPos>=this.shiftClip.length)this.shiftClip=null

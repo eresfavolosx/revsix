@@ -17,6 +17,10 @@ Play recording preserves source timing. The excerpts are trimmed, converted to m
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
 
+## Audio 12
+
+Each car has its own shift duration, accent level and overrun spacing. Loaded upshifts have a short torque interruption with one recorded crack. High-RPM lifts can add quieter pulses for up to 0.81 seconds in Sport or 1.36 seconds in Race. The spacing expands as RPM falls. A new gear, renewed throttle, low RPM or Crackle Off cancels the remaining sequence. These are artistic settings for this simulator. All playback uses the credited source bank.
+
 ## Audio 11
 
 Short individual exhaust cracks accompany acceleration and upshifts. Lifts and downshifts use separate multi-pulse excerpts. All optional accents now use [Audi R8 Idling Reving Backfire.wav by Jonas_Jocys](https://freesound.org/people/Jonas_Jocys/sounds/457733/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The edits reduce low-frequency thumps, shorten the tails and retain the attack. They are shared across profiles. The GTS now emphasizes its recorded second harmonic under load. The engine recordings and parked previews retain their original credits above.
