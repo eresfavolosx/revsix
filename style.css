@@ -169,3 +169,55 @@ dialog .secondary,#myCar{background:#303036}
 #builder details{margin-top:16px}#builder summary{cursor:pointer}
 #builder p{font-size:13px;margin-bottom:0}#feedback{color:#ff978d}
 .car.waveform{background:repeating-linear-gradient(90deg,#ef443d 0 1%,transparent 1% 2%);clip-path:polygon(0 50%,15% 44%,19% 28%,24% 46%,35% 10%,41% 43%,52% 4%,63% 42%,72% 20%,82% 46%,100% 50%,82% 54%,72% 80%,63% 58%,52% 96%,41% 57%,35% 90%,24% 54%,19% 72%,15% 56%)}
+#trackButton,.meterHead button{font-size:14px;border:1px solid #46464b;padding:10px 14px;background:#1c1d20}
+#trackButton{position:absolute;right:calc(3% + 180px);top:-7px;color:#ff887d}
+#meters{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.meterHead,.meterBody,.balance,.lapRow,#shiftBand{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.meterHead strong{font-size:clamp(13px,1.4vw,19px);color:#ff887d}
+.meterBody svg{width:53%;height:min(34vh,29vw);display:block}
+.meterStats{flex:1;display:grid;gap:3px}
+.meterStats strong{font-size:clamp(19px,2.2vw,34px);letter-spacing:-.04em;margin-bottom:.2em}
+#meters small{letter-spacing:.09em;font-size:clamp(10px,1vw,13px)}
+#shiftBand{margin:12px 0 2px}#shiftText{min-width:64px}
+#lamps{flex:1;display:flex;gap:4px}
+#lamps i{background:#33363a;flex:1;height:10px;border-radius:3px}
+#lamps .lit{background:#43d69a}#lamps .lit:nth-child(n+7){background:#ffd05e}#lamps .lit:nth-child(n+10){background:#ff493d;box-shadow:0 0 9px #ff463871}
+.balance>div{flex:1;height:9px;background:#292b2e;position:relative;border-radius:5px;overflow:hidden}
+.balance>div:after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid white}
+.balance i{position:absolute;height:100%}#brakeBar{right:50%;background:#ff493d}#powerBar{left:50%;background:#43d69a}
+.lapRow{padding:10px 0;margin-top:10px;border-top:1px solid #35373b}
+.lapRow b{display:block;font-size:clamp(14px,1.55vw,22px)}
+#meterNote{color:#aaadb4;font-size:13px;min-height:1.4em}
+#mount{color:white;background:#292b2e;padding:10px;border-radius:8px;font:inherit;width:100%;margin-top:10px}
+#trackOptions button:disabled{opacity:.45}
+@media(max-width:1000px){#trackButton{right:calc(3% + 163px)}}
+@media(max-width:760px){
+#trackButton{left:0;right:auto;top:-5px;height:26px;font-size:12px;border-radius:9px;padding:7px 9px}
+.meterHead button{padding:7px 10px;font-size:13px}
+.meterBody svg{height:clamp(150px,22vh,205px)}
+.meterStats strong{font-size:18px;margin:0}
+#meters small{letter-spacing:.03em;font-size:10px}
+#meterNote{font-size:12px}
+.lapRow{gap:4px;padding:5px 0;margin-top:5px}
+#shiftBand{margin:5px 0 0}
+}
+@media(min-width:761px) and (max-width:980px){
+#trackButton,#browse{font-size:12px;padding:8px 9px}
+#trackButton{right:calc(3% + 110px)}#count{display:none}
+}
+@media(min-width:761px) and (max-height:670px){
+.meterBody svg{height:30vh}
+.meterStats strong{font-size:18px;margin:0}
+#shiftBand,.lapRow{margin-top:6px}.lapRow{padding:6px 0}
+}
+@media(max-width:760px){
+#meters:not([hidden])~.cluster{width:100%}
+#meters:not([hidden])~.cluster .instrument{display:flex;align-items:center;width:100%;padding:8px 0;border-block:1px solid #34363a}
+#meters:not([hidden])~.cluster #tach,#meters:not([hidden])~.cluster .status{display:none}
+#meters:not([hidden])~.cluster .readout{position:static;width:38%;gap:2px}
+#meters:not([hidden])~.cluster .metrics{position:relative;top:auto;width:62%}
+#meters:not([hidden])~.cluster .metrics>*{width:32%}
+#meters:not([hidden])~.cluster .readout strong{font-size:25px}
+#meters:not([hidden])~.cluster #up{right:0}
+#meters:not([hidden])~.cluster #down{left:0}
+}

@@ -589,3 +589,60 @@ test('a local pull builds at both context rates and rejects unusable recordings'
     }
   }
 })
+
+const {TrackSession,MotionMeter}=require('./telemetry.js')
+test('GPS heading wraps north, speed uses m/s and poor or sparse fixes drop G',()=>{
+  const s=new TrackSession(),sensor=new SpeedSensor()
+  function fix(t,speed,heading,accuracy=5){
+    const coords={speed,heading,accuracy}
+    assert.ok(sensor.accept({timestamp:t,coords}))
+    s.fix(sensor,coords)
+  }
+  fix(1000,18,358)
+  fix(2000,22,2)
+  assert.ok(Math.abs(s.gps.turn-4)<1e-6)
+  assert.ok(Math.abs(s.gps.x-.1424)<.001)
+  assert.ok(Math.abs(s.gps.y-.4079)<.001)
+  assert.equal(s.distance,20)
+  fix(3000,19,null)
+  assert.equal(s.gps.x,null)
+  assert.ok(s.gps.y<0)
+  fix(4000,19,60,40)
+  assert.equal(s.gps,null)
+  fix(9000,19,90)
+  assert.equal(s.gps,null)
+})
+test('course derived from precise coordinates works across the dateline',()=>{
+  const session=new TrackSession(),sensor=new SpeedSensor()
+  for(const [i,longitude] of [179.9997,179.9999,-179.9999].entries()){
+    const coords={speed:null,heading:null,accuracy:3,latitude:0,longitude}
+    assert.ok(sensor.accept({timestamp:(i+1)*1000,coords}))
+    session.fix(sensor,coords)
+  }
+  assert.ok(Math.abs(session.gps.x)<.001)
+})
+test('automatic timing gates reject reverse, distant and interrupted laps',()=>{
+  const s=new TrackSession(true)
+  const pos=(t,n,e=0)=>({t,v:17,heading:0,point:{lat:n/111195,lon:e/111195,accuracy:3}})
+  s.crossing(pos(0,-10),pos(1000,0))
+  s.crossing(pos(5000,70),pos(6000,90))
+  s.crossing(pos(18000,5),pos(19000,-5))
+  s.crossing(pos(20000,-5,50),pos(21000,5,50))
+  assert.equal(s.count,0)
+  s.crossing(pos(22000,-5),pos(23000,5))
+  assert.equal(s.count,1)
+  assert.equal(s.best,21500)
+  s.crossing(pos(24000,10),pos(29000,95))
+  assert.equal(s.start,null)
+  assert.equal(s.best,21500)
+})
+test('motion rejects null axes and calibrates upright or flat while still',()=>{
+  for(const flat of [true,false]){
+    const m=new MotionMeter(flat)
+    m.read({acceleration:{x:null,y:null,z:null}},50)
+    assert.equal(m.values.length,0)
+    for(let i=0;i<12;i++)m.read({accelerationIncludingGravity:{x:0,y:0,z:9.81}},i*100)
+    for(let i=12;i<24;i++)m.read({accelerationIncludingGravity:{x:-2,y:flat?4:0,z:flat?9.81:5.81}},i*100)
+    assert.ok(Math.abs(m.y-.408)<.001&&Math.abs(m.x+.204)<.001)
+  }
+})

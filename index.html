@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#0a0b0d">
 <title>Tesla Gas · Engine simulator</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,8 +30,29 @@
 <button id="expand" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg></button></div>
 </header>
 <main>
-<section class="garage" aria-label="Engine selection">
-<div class="identity"><button id="browse">All cars <span id="count">01 / 06</span>⌄</button>
+<section id="meters" hidden aria-label="Drive telemetry">
+<div class="meterHead"><button id="garageBack">‹ Garage</button><strong id="meterSource">Simulated</strong><button id="configure">Setup</button></div>
+<div id="shiftBand" aria-label="Simulated RPM shift lights"><small id="shiftText">SIM RPM</small><div id="lamps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div class="meterBody">
+<svg viewBox="-124 -124 248 248" role="img" aria-label="Acceleration above, braking below, cornering left and right">
+<circle r="100" fill="#141619" stroke="#585c63"/>
+<g fill="none" stroke="#393c42"><circle r="75"/><circle r="50"/><circle r="25"/><path d="M-100 0H100M0 -100V100"/></g>
+<g text-anchor="middle" fill="#afb3ba" font-size="10"><text y="-108">ACCEL</text><text y="116">BRAKE</text><text x="-112" y="4">L</text><text x="112" y="4">R</text><text x="13" y="-39">0.5</text><text x="13" y="-88">1G</text></g>
+<polyline id="gTrail" stroke="#ff7968" stroke-opacity=".65" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle id="gDot" r="6" fill="#ff4739" stroke="#fff" stroke-width="1.5" visibility="hidden"/>
+</svg>
+<div class="meterStats">
+<small>Forward / lateral G</small><strong id="gNow">— / —</strong>
+<small>Peak accel / brake G</small><strong id="gPeaks">— / —</strong>
+<small>Peak side / turn rate</small><strong id="gSide">— / —</strong>
+<small>Top speed</small><strong id="gSpeed">—</strong>
+</div></div>
+<div class="balance"><small>Brake</small><div><i id="brakeBar"></i><i id="powerBar"></i></div><small>Accel</small></div>
+<div class="lapRow"><div><small>Distance</small><b id="tripLength">—</b></div><div><small id="lapLabel">Session</small><b id="lapTime">0:00.0</b></div><div><small>Last / best</small><b id="bestLap">— / —</b></div></div>
+<div id="meterNote">Test drive only simulates forward G.</div>
+</section>
+<section id="carsPanel" class="garage" aria-label="Engine selection">
+<div class="identity"><button id="trackButton" aria-label="G-meter and track gauges">G-meter</button><button id="browse">All cars <span id="count">01 / 06</span>⌄</button>
 <div class="make" id="make">Porsche</div>
 <h1 id="model">911 Carrera GTS</h1>
 <div class="spec"><span id="spec">3.0 L · Fi Exhaust</span><b></b><span id="trans">8-speed PDK</span><b></b><span id="limit">7,500 rpm</span></div>
@@ -107,6 +128,21 @@
 <button class="import secondary" type="button" id="demo">Try a recorded GTS pull</button>
 </form>
 </dialog>
+<dialog id="trackOptions">
+<form method="dialog"><button aria-label="Close meter setup">×</button></form>
+<h2>G-meter setup</h2>
+<p>Set up while parked. GPS drive estimates G from changes in speed and heading. A dash means a reading is unavailable. Peaks reset on each start. Test drive simulates forward G only.</p>
+<h3>Device motion</h3>
+<p>Secure a phone in portrait with the screen facing you, or flat with its top pointing forward. Keep it still during calibration. Recalibrate if moved.</p>
+<select id="mount" aria-label="Phone position"><option value="upright">Upright · portrait</option><option value="flat">Flat · screen up</option></select>
+<button class="import" id="motionOn">Enable and calibrate</button>
+<button class="import secondary" id="motionOff" hidden>Use GPS only</button>
+<p role="status" id="motionMsg">Optional. Requires browser motion access.</p>
+<h3>Closed-course lap timer</h3>
+<p>Enable before starting GPS drive. The first accurate moving fix above 18 km/h sets a virtual line. Cross it in the same direction to log a lap. Signal gaps invalidate the current lap. Turn rate uses GPS course changes in degrees per second. Positive values mean right turns or forward acceleration. Stop the engine to change settings.</p>
+<button class="import secondary" id="timing" aria-pressed="false">Lap timer · Off</button>
+<p>Estimates only. No Tesla vehicle data or controls. Motion and GPS readings stay in this tab.</p>
+</dialog>
 <dialog id="guide">
 <form method="dialog"><button aria-label="Close">×</button></form>
 <h2>Tesla Gas</h2>
@@ -124,5 +160,5 @@
 <p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
 <p class="fine">Independent open-source simulator. Recorded engine audio follows simulated RPM. Reference years and exhausts vary. Illustrations are AI-generated. Each car uses excerpts of its own exhaust for the optional burbles. See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">audio credits and licenses</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
 </dialog>
-<script src="sounds.js?v=16"></script><script src="motor.js?v=16"></script><script src="drive.js?v=16"></script><script src="custom.js?v=16"></script><script src="app.js?v=16"></script>
+<script src="sounds.js?v=17"></script><script src="motor.js?v=17"></script><script src="drive.js?v=17"></script><script src="custom.js?v=17"></script><script src="telemetry.js?v=17"></script><script src="app.js?v=17"></script>
 </body></html>

@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=16'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=17'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
@@ -292,7 +292,7 @@ for(const id of pedals){
 }
 const keyboard={ArrowUp:'gas',ArrowDown:'brake',Space:'rev'}
 window.onkeydown=e=>{
-  if($('studio').open||$('guide').open||$('catalog').open||e.target===volume||e.altKey||e.metaKey||e.ctrlKey)return
+  if($('trackOptions').open||$('studio').open||$('guide').open||$('catalog').open||e.target===volume||e.altKey||e.metaKey||e.ctrlKey)return
   if(drive.manual && running && ['ArrowLeft','ArrowRight'].includes(e.code)){
     e.preventDefault()
     if(!e.repeat)drive.shiftBy(e.code==='ArrowRight'?1:-1)
@@ -320,7 +320,7 @@ function startGPS(){
   let denied=false, pending=0
   function receive(pos){
     if(current!==sensor||denied)return
-    if(sensor.accept(pos,Date.now()))gpsError=''
+    if(sensor.accept(pos,Date.now())){gpsError='';session.fix(sensor,pos.coords)}
     else if(pos.coords.accuracy>65&&sensor.read(Date.now())===null)gpsError='Low GPS accuracy. Checking movement.'
   }
   function failed(e){
@@ -328,7 +328,7 @@ function startGPS(){
     if(e.code===1){
       denied=true
       clearInterval(retryTimer)
-      sensor.time=0;sensor.last=null
+      sensor.time=0;sensor.last=null;session.gps=null;session.interruptLap()
       gpsError='Location denied. Allow it in site settings and restart.'
     }else if(sensor.read(Date.now())===null)gpsError='No fresh location. Retrying automatically. Try phone GPS if this persists.'
   }
@@ -365,6 +365,7 @@ function switchMode(next){
     $('gas').disabled=$('brake').disabled=next
   }
   road=next;state=''
+  beginMeters()
   drive.manual=false
   tuning()
   $('road').setAttribute('aria-pressed',road)
@@ -402,6 +403,7 @@ function loop(now){
   audioFrame[10]=cabin
   audioFrame[11]=Number(volume.value)/100
   node.send(audioFrame)
+  tickMeters(now,dt)
   render()
   frame=requestAnimationFrame(loop)
 }
@@ -411,6 +413,7 @@ async function lockScreen(){
 }
 function stop(){
   running=false
+  finishMeters()
   const trip=sensor
   cancelAnimationFrame(frame)
   releaseAll()
@@ -439,6 +442,7 @@ $('start').onclick=async()=>{
     await prepareAudio()
     if(document.hidden){stop();return}
     running=true
+    beginMeters()
     loudness();lockScreen()
     document.body.classList.add('on')
     $('start').querySelector('span').textContent='Stop engine'
@@ -528,3 +532,137 @@ async function generateVoice(demo){
 }
 $('builder').onsubmit=e=>{e.preventDefault();generateVoice(false)}
 $('demo').onclick=()=>generateVoice(true)
+
+// G-meter, lap timing and shift lights. No second geolocation watch.
+let session=new TrackSession(),lapEnabled=false,motion=null,calibration,attempt=0
+let meterStart=0,elapsedMs=0,lastPaint=0
+const lamps=Array.from($('lamps').children)
+function setMeters(open){
+  $('carsPanel').hidden=open
+  $('meters').hidden=!open
+  if(open)paintMeters()
+}
+$('trackButton').onclick=()=>setMeters(true)
+$('garageBack').onclick=()=>setMeters(false)
+$('configure').onclick=()=>{
+  releaseAll()
+  $('timing').disabled=running||starting
+  $('motionOn').disabled=running||starting
+  $('trackOptions').showModal()
+}
+$('timing').onclick=()=>{
+  lapEnabled=!lapEnabled
+  $('timing').textContent='Lap timer · '+(lapEnabled?'On':'Off')
+  $('timing').setAttribute('aria-pressed',lapEnabled)
+}
+function removeMotion(message){
+  attempt++
+  clearTimeout(calibration)
+  window.removeEventListener('devicemotion',motionEvent)
+  motion=null
+  $('motionMsg').textContent=message
+  $('motionOff').hidden=true
+  $('mount').disabled=false
+}
+function motionEvent(e){
+  if(!motion)return
+  const ready=motion.zero
+  motion.read(e,performance.now())
+  if(!ready&&motion.zero){
+    clearTimeout(calibration)
+    $('motionMsg').textContent='Calibrated for GPS drive. Recalibrate after moving the device.'
+  }
+}
+$('motionOff').onclick=()=>removeMotion('Device motion off.')
+$('motionOn').onclick=async()=>{
+  removeMotion('Keep the device still…')
+  const token=attempt
+  try{
+    if(!window.DeviceMotionEvent)throw Error()
+    if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted')throw Error()
+    if(token!==attempt||running||starting)return
+    motion=new MotionMeter($('mount').value==='flat')
+    $('mount').disabled=true
+    $('motionOff').hidden=false
+    window.addEventListener('devicemotion',motionEvent)
+    calibration=setTimeout(()=>removeMotion('No stable motion readings. GPS estimates remain available.'),5000)
+  }catch{if(token===attempt)removeMotion('Motion unavailable or denied. GPS estimates remain available.')}
+}
+window.addEventListener('orientationchange',()=>removeMotion('Orientation changed. Calibrate again while parked.'))
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)removeMotion('Paused. Recalibrate while parked to use motion.')
+})
+function beginMeters(){
+  if(motion&&!motion.zero)removeMotion('Calibration interrupted. Try again while parked.')
+  session=new TrackSession(road&&lapEnabled)
+  meterStart=performance.now()
+  elapsedMs=lastPaint=0
+  paintMeters()
+}
+function finishMeters(){
+  if(meterStart)elapsedMs=performance.now()-meterStart
+  session.prev=session.gate=session.gps=session.current=null
+  session.history=[]
+  session.start=null
+  meterStart=0
+  paintMeters()
+}
+function tickMeters(now,dt){
+  if(!road)session.simulate(drive.speed,dt)
+  if(now-lastPaint<50)return
+  lastPaint=now
+  if(road){
+    const fix=session.gps
+    if(motion?.zero&&performance.now()-motion.time<400)session.sample(motion.x,motion.y,'Device motion')
+    else if(fix&&Date.now()-fix.t<2500&&sensor.read(Date.now())!==null)
+      session.sample(fix.x,fix.y,'GPS estimate')
+    else session.sample(null,null,'Waiting for GPS')
+    if(session.start!=null&&Date.now()-sensor.time>3000)session.interruptLap()
+  }
+  elapsedMs=now-meterStart
+  if(!$('meters').hidden)paintMeters()
+}
+function clockText(ms){
+  if(ms==null)return '—'
+  const tenths=Math.floor(Math.max(ms,0)/100)
+  return Math.floor(tenths/600)+':'+String(Math.floor(tenths/10)%60).padStart(2,'0')+'.'+tenths%10
+}
+function paintMeters(){
+  if($('meters').hidden)return
+  const {x=null,y=null,source}=session.current||{}
+  const g=n=>n==null?'—':n.toFixed(2)
+  const show=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v}
+  show('meterSource',running?(source||(road?'Waiting for GPS':'Simulated')):elapsedMs?'Session ended':road?'GPS drive':'Simulated')
+  show('gNow',g(y)+' / '+g(x))
+  show('gPeaks',g(session.peak.accel)+' / '+g(session.peak.brake))
+  const gps=session.gps
+  const turn=running&&gps&&Date.now()-gps.t<2500?gps.turn:null
+  show('gSide',g(session.peak.side)+' / '+(turn==null?'—':Math.round(turn)+'°/s'))
+  const factor=mph?.621371:1
+  show('gSpeed',Math.round(session.top*3.6*factor)+(mph?' mph':' km/h'))
+  show('tripLength',(session.distance*factor/1000).toFixed(2)+(mph?' mi':' km'))
+  show('lapLabel',session.start!=null?'Lap '+(session.count+1):'Session')
+  show('lapTime',clockText(session.start==null?elapsedMs:Date.now()-session.start))
+  show('bestLap',clockText(session.lastLap)+' / '+clockText(session.best))
+  const xy=(a,b)=>{
+    const scale=100/Math.max(1,Math.hypot(a,b))
+    return [a*scale,-b*scale]
+  }
+  const [cx,cy]=xy(x??0,y??0)
+  $('gDot').setAttribute('visibility',x==null&&y==null?'hidden':'visible')
+  $('gDot').setAttribute('cx',cx)
+  $('gDot').setAttribute('cy',cy)
+  $('gTrail').setAttribute('points',session.history.map(p=>xy(...p).join(',')).join(' '))
+  const rpm=running?drive.rpm/profiles[index].limit:0
+  lamps.forEach((lamp,i)=>lamp.classList.toggle('lit',rpm>=.37+i*.05))
+  show('shiftText',rpm>=.92?'SHIFT':'SIM RPM')
+  $('brakeBar').style.width=50*Math.min(1,Math.max(0,-y))+'%'
+  $('powerBar').style.width=50*Math.min(1,Math.max(0,y))+'%'
+  const note=!road?'Simulated forward G only':!running?'Enable motion or lap timing in Setup':
+    session.laps&&!session.gate?'Lap timer armed · waiting for accurate movement':
+    session.laps&&!session.start?'Lap invalid · cross the start line to resume':
+    source==='Device motion'?'Device axes · positive is forward and right':
+    x==null?'Lateral G needs motion or a reliable course':'Estimated from GPS speed and course'
+  show('meterNote',note)
+}
+$('unit').addEventListener('click',paintMeters)
