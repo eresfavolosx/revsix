@@ -522,3 +522,45 @@ test('each car has independent release recordings and stable levels through RPM 
     }
   }finally{Math.random=random}
 })
+test('continuous takes follow their recorded pitch at unity and exit at the boundary',()=>{
+  for(const rate of [44100,48000]){
+    const m=new EngineSynth(rate)
+    // Provide the correct sample grid for both AudioContext rates.
+    const data=rate===48000?pcm:Float32Array.from({length:Math.floor(pcm.length*rate/48000)},(_,i)=>pcm[Math.floor(i*48000/rate)])
+    m.set({pcm:data,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+    assert.deepEqual(m.runs.map(r=>r.length),[3,0,2,2])
+    for(const runs of m.runs)for(const run of runs){
+      m.run=run
+      m.runPos=m.runMix=0
+      m.runExit=false
+      const stride=(run.data.length-1)/(run.trace.length-1)
+      for(let i=0;i<run.data.length-1;i++){
+        const u=i/stride,k=Math.floor(u)
+        const f=run.trace[k]+(run.trace[k+1]-run.trace[k])*(u-k)
+        assert.ok(Number.isFinite(m.followRun(0,f,1/rate)))
+      }
+      assert.ok(Math.abs(m.runPos-run.data.length+1)<.001)
+      assert.equal(m.run,null)
+    }
+  }
+})
+test('a loaded GTS pull uses the correct gear take and cancels on a lift or stop',()=>{
+  const m=new EngineSynth(48000)
+  m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+  const l=new Float32Array(480),r=l.slice()
+  for(const gear of [0,1,2,3]){
+    const step=(rpm,load,pop=0)=>{
+      m.set([rpm,load,0,gear,pop,1,false,false,gear,rpm])
+      m.fill(l,r)
+    }
+    step(0,0)
+    for(let i=0;i<25;i++)step(4900,0)
+    for(let i=0;i<20;i++)step(5200+i*6,1)
+    assert.equal(m.run,m.runs[0][Math.min(gear,2)])
+    assert.ok(m.runMix>.7)
+    for(let i=0;i<12;i++)step(5000,0,1)
+    assert.equal(m.run,null)
+    step(0,0)
+    assert.equal(m.usedRuns,0)
+  }
+})

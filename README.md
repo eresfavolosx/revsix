@@ -4,7 +4,7 @@ Tesla Gas is an independent engine sound simulator for a foreground browser. It 
 
 ## Try it
 
-[Open Tesla Gas](https://teslagas.novu.works/?audio=13) · [Firebase URL](https://open-tesla-drive.web.app/?audio=13)
+[Open Tesla Gas](https://teslagas.novu.works/?audio=14) · [Firebase URL](https://open-tesla-drive.web.app/?audio=14)
 
 **Exhaust** starts with a dry, centred sound. **Cabin** adds interior colour and reflections. The choice persists. Open the information button after starting audio to see the current output. With **Rear** selected, both mixes use the surround pair on supported quad or 5.1 outputs. On stereo, only Cabin uses virtual rear positioning. Select Direct stereo to bypass rear routing. For a physical rear bias on a stereo vehicle browser, adjust Media Player settings while parked. Drag Balance toward the rear seats. This affects other media. See the [Model Y manual](https://www.tesla.com/ownersmanual/modely/en_us/Owners_Manual.pdf#page=180).
 
@@ -38,16 +38,16 @@ With the local server running on port 8080, run the following commands. The firs
 
 ```sh
 mkdir -p ../listen/baseline
-git archive 0814546 drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
-node ../listen/baseline/render.cjs ../listen/v12
-node render.cjs ../listen/v13
+git archive 04a2ed9 drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
+node ../listen/baseline/render.cjs ../listen/v13
+node render.cjs ../listen/v14
 MIX=cabin node render.cjs ../listen/cabin
 python3 routing.py http://localhost:8080 ../listen/cabin ../listen/rear
-python3 compare.py ../listen/v12 ../listen/v13 ../listen/player ../listen/rear
-python3 analyze.py ../listen/v12 ../listen/v13
+python3 compare.py ../listen/v13 ../listen/v14 ../listen/player ../listen/rear
+python3 analyze.py ../listen/v13 ../listen/v14
 ```
 
-Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 12, Exhaust and Cabin at the same timestamp. The final trial has two manual downshifts. Both versions use Sport throughout. The source excerpts are independent demonstrations. The renderer accepts `CRACKLE=0` for Off, `CRACKLE=2` for Race and `VOLUME=100` to test the brightest setting. The output gain stays at unity for peak checks.
+Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 13, Exhaust and Cabin at the same timestamp. The final trial has two manual downshifts. Both versions use Sport throughout. The source excerpts are independent demonstrations. The renderer accepts `CRACKLE=0` for Off, `CRACKLE=2` for Race and `VOLUME=100` to test the brightest setting. The output gain stays at unity for peak checks.
 
 ## Firebase Hosting
 

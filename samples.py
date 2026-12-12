@@ -74,6 +74,18 @@ downshifts=[
  [(7.05,.24),(9.22,.25),(11.95,.26)],
  [(16.82,.25),(17.48,.27),(18.26,.28)],
  [(19.42,.29),(22.22,.31),(26.70,.3)]]
+# Continuous rising and falling orders. Values are measured in Hz at
+# equal time intervals and preserve the changing timbre of the source.
+runs=[
+ [(53.60,.15,[105,117,130,146,163,178,192,194,221,244,276,288,321,340,356]),
+  (42.80,.15,[258,278,288,297,307,319,327,335]),
+  (44.30,.15,[242,252,257,263,267,272,276,280,285,291,294,298,304,307,312,314,319,323,325,330])],
+ [], # Turbo S has only isolated blips, with no reliable loaded run.
+ [(18.24,.08,[282,305,333,362,394]),
+  (18.70,.15,[373,350,326,301,281,263,248,230,214,198,182,169,155,145,136])],
+ [(35.00,.15,[122,120,136,149,157,170,187,201,232]),
+  (37.40,.15,[295,300,320,330,342,364,381,408,423])]
+]
 rate=44100
 parts=[]
 def append(y):
@@ -177,6 +189,12 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     start,duration=append(raw)
     car=dict(preview=[start,duration],layers=[layer(*w) for w in windows])
     car['lanes']=lanes[i]
+    car['runs']=[]
+    for t,step,hz in runs[i]:
+        # One continuous cut with fixed gain. No pitch flattening or
+        # looping here. The worklet follows the pitch trace in real time.
+        pos=append(normalize(clip(t,step*(len(hz)-1))))
+        car['runs'].append([pos,[f/redline[i] for f in hz]])
     if i==1:
         # The original hiss after three throttle releases. Isolate the air
         # band so that the recording does not impose its own RPM on the mix.

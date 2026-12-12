@@ -34,11 +34,17 @@ class EngineSynth {
       this.downs=v.cars.map(c=>c.down.map(slice))
       this.hits=v.cars.map(c=>c.hits.map(slice))
       this.pulls=v.cars.map(c=>c.pull.map(slice))
+      this.runs=v.cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
+        data:slice(clip),trace,rising:trace.at(-1)>trace[0]
+      })))
       this.revs=v.cars.map(c=>c.rev?slice(c.rev):null)
       return
     }
     const [rpm,,model,shift,pop,level]=v
     if(model!==this.model){
+      this.run=null
+      this.usedRuns=0
+      this.runMix=0
       this.blip=null
       this.tone=this.wall=this.rpm=this.load=0
       this.energy=this.average=.205**2
@@ -91,7 +97,7 @@ class EngineSynth {
           (this.shiftIndex+1+Math.floor(Math.random()*(clips.length-1)))%clips.length
         this.shiftClip=clips[this.shiftIndex]
         this.shiftPos=down?0:-Math.round(this.rate*this.shiftLength*.48)
-        this.shiftGain=force*(down?.51:model===1?.2:model===0?.32:.52)
+        this.shiftGain=force*(down?.43:model===1?.2:model===0?.22:.35)
       }
     }
     // Use the recorded pressure release only on a loaded Turbo S lift.
@@ -148,7 +154,66 @@ class EngineSynth {
         this.strength=(level===2?.88:.57)*(.62+.42*intensity)*this.accent*(changed&&!down?1.36:.93)
       }
     }
+    if(!rpm){
+      this.run=null
+      this.runMix=this.usedRuns=0
+    }else if(this.runs?.[model]?.length){
+      const f=rpm/this.limits[model]
+      const rising=v[1]>.55&&!lifted
+      const coasting=v[1]<.15
+      if(changed||lifted||this.drive[1]<.35&&v[1]>=.35)this.usedRuns=0
+      if(this.run){
+        if(changed||v[7]||v[6]||(this.run.rising?v[1]<.35:v[1]>.25))this.runExit=true
+      }else if(!changed&&!v[7]&&!v[6]&&this.match<=0&&this.cut<=0&&this.drive[0]&&
+               (rising&&rpm>this.drive[0]||coasting&&rpm<this.drive[0])){
+        this.startRun(f,rising,v[8]||0)
+      }
+    }
     this.drive=v
+  }
+  startRun(f,rising,gear){
+    const runs=this.runs[this.model]
+    let best=0
+    for(let i=0;i<runs.length;i++){
+      const run=runs[i],trace=run.trace
+      // The launch, short second-gear sweep and longer upper-gear
+      // sweep in the GTS recording climb at different rates.
+      if(this.model===0&&i!==Math.min(gear,2))continue
+      if(rising!==run.rising||(this.usedRuns&(1<<i)))continue
+      const dir=rising?1:-1
+      if((f-trace[0])*dir<0||(trace.at(-1)-f)*dir<.06)continue
+      let k=0
+      while(k<trace.length-2&&(f-trace[k+1])*dir>0)k++
+      // Near onset, keep the first cycles even if the recorded rev dips briefly.
+      const offset=Math.abs(f-trace[0])<.01?0:(k+(f-trace[k])/(trace[k+1]-trace[k]))/(trace.length-1)
+      const remaining=(1-offset)*run.data.length
+      if(remaining<best||remaining<this.rate*.18)continue
+      best=remaining
+      this.run=run
+      this.runPos=offset*(run.data.length-1)
+      this.runExit=false
+      this.runMix=0
+      this.runIndex=i
+    }
+    if(best)this.usedRuns|=1<<this.runIndex
+  }
+  followRun(engine,f,dt){
+    const {data,trace}=this.run
+    const index=this.runPos*(trace.length-1)/(data.length-1)
+    const k=Math.min(trace.length-2,Math.floor(index))
+    const pitch=trace[k]+(trace[k+1]-trace[k])*(index-k)
+    const ratio=f/pitch
+    if(ratio<.72||ratio>1.35)this.runExit=true
+    // Crossfade out before the end or when road speed departs from
+    // the recorded sweep. Never replay the same attack in a gear.
+    const tail=(data.length-this.runPos)*dt/1.35
+    const target=this.runExit?0:Math.min(.94,tail/.145)
+    this.runMix+=Math.max(-dt*14,Math.min(dt*7,target-this.runMix))
+    const mix=Math.max(0,Math.min(this.runMix,tail/.035))
+    const x=this.interpolate(data,this.runPos)
+    this.runPos+=Math.max(.72,Math.min(1.35,ratio))
+    if(this.runPos>=data.length-1||this.runExit&&mix<=0)this.run=null
+    return (engine*(1-mix)+x*mix)/Math.sqrt(1-2*mix*(1-mix))
   }
   // Blend two RPM neighbours per lane, combining shared cuts before reading.
   weight(lane,f,amount){
@@ -216,6 +281,7 @@ class EngineSynth {
       for(let j=0;j<layers.length;j++){
         if(this.weights[j]>0)engine+=Math.sqrt(this.weights[j])*this.read(layers[j],j,f)
       }
+      if(this.run)engine=this.followRun(engine,f,dt)
       // Neighbouring takes can reinforce or cancel at the same firing
       // order. Track the bed alone, before torque, accents or volume.
       // Two short integrators reject individual cylinder pulses.
@@ -297,7 +363,8 @@ class EngineSynth {
       // Keep low frequencies in check and leave the source preview alone.
       this.bass+=(dry-this.bass)*this.lowPole
       this.upper+=(dry-this.upper)*this.highPole
-      const aim=focus*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
+      // A continuous take already contains the natural change in brightness.
+      const aim=focus*(this.run?1-.72*this.runMix:1)*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
       this.presence+=(aim-this.presence)*dt*16
       dry+=this.presence*(this.upper-this.bass-.08*this.bass)
       // Preserve the recorded crackle without boosting its sharp leading edge.

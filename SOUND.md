@@ -17,6 +17,12 @@ Play recording preserves source timing. The excerpts are trimmed, converted to m
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 37 cuts come from four demonstrations. Some cuts overlap. Each car has one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
 
+## Audio 14
+
+During a pull the engine can now follow a longer, continuous recording. The worklet compares the estimated firing frequency at the current point in the take to the simulated firing frequency and adjusts the read speed. The underlying loops keep playing for a smooth handoff when the recording ends, RPM diverges, the driver lifts or the gearbox changes gear. A take cannot restart in the same uninterrupted pull.
+
+The GTS uses different acceleration passages for first, second and higher gears. The GT500 uses two rising passages. The R32 uses a short upper-RPM rise and a longer falling passage. The Turbo S has no reliable continuous pull in its source and keeps the layered engine. All contours in `samples.py` are estimates from the sound. Actual load, gear and crank speed are unknown. Upper and lower playback-rate limits prevent extreme transposition.
+
 ## Audio 13
 
 All driving sounds now use the selected vehicle's own recording. The builder reduces sustained pitches in three throttle-release passages per car with time and frequency median filters. Short excerpts accent shifts. Longer passages preserve the rough decay on overrun. The GTS and GT500 have a more audible burble than the R32 and Turbo S. These are exhaust textures, not verified individual misfires. The shared R8 hits are retired.
