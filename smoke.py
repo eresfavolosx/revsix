@@ -41,10 +41,13 @@ with sync_playwright() as pw:
         page.wait_for_timeout(1200)
         page.keyboard.up('ArrowDown')
         assert page.inner_text('#speed')=='0'
-        page.click('.models button:nth-child(2)')
+        for n,name in enumerate(['911 Carrera GTS','GT-R R32','Shelby GT500'],1):
+            page.click(f'.models button:nth-child({n})')
+            assert page.inner_text('h1')==name
+        page.click('.models button:nth-child(5)')
         assert page.inner_text('h1')=='911 Turbo'
-        assert page.locator('.models button:visible').count()==6
-        page.click('.models button:nth-child(4)')
+        assert page.locator('.models button:visible').count()==9
+        page.click('.models button:nth-child(7)')
         assert 'GT-R' in page.inner_text('h1')
         page.click('#browse')
         page.get_by_text('Mustang GT',exact=False).click()

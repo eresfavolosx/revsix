@@ -136,3 +136,7 @@ header{min-height:9vh}main{padding-top:2vh}.studio{margin:0 auto 1vh;width:min(1
 #listen{margin:0 auto 8px;color:#fff;background:#242528;border:1px solid #434449;font-size:14px;padding:9px 19px;border-radius:22px}
 #listen:hover{border-color:var(--accent)}
 .on #listen{display:none}
+
+h1.long{font-size:min(4.8vw,8vh,76px)}
+@media(max-width:760px){.identity h1.long{font-size:min(9vw,5vh,41px)}}
+@media(min-width:761px){.tray{margin-top:1vh}#listen{padding:7px 15px}.studio{width:min(92%,66vh);margin:0 auto 1vh}.models button{height:clamp(32px,4.5vh,49px)}}

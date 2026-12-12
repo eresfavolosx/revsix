@@ -16,7 +16,7 @@ Set up while parked. Keep volume low enough to hear warnings. Use automatic mode
 
 ## Sound design
 
-The Porsche 911 GT3, Turbo and GT3 RS, Nissan Skyline GT-R R34, Ford Mustang GT 5.0 and Lexus LFA use a bank of recorded samples. Driving changes pitch and level with RPM and throttle. See [SOUND.md](SOUND.md) for credits, licenses and limitations. The same edited GT3 RS transients provide crackle for all cars.
+The top row features exhaust recordings from a 911 Carrera GTS with Fi Exhaust, a Skyline GT-R R32 with an HKS Super Drager and a Shelby GT500. These and the Turbo play a recorded throttle blip when you press Rev at a standstill. The garage also includes the 911 GT3, GT3 RS, Skyline GT-R R34, Mustang GT 5.0 and Lexus LFA. Driving changes pitch and level with RPM and throttle. See [SOUND.md](SOUND.md) for credits, licenses and limitations. The same edited GT3 RS transients provide crackle for all cars.
 
 - `drive.js` contains profile and ratio tables, manual and automatic gear selection and GPS estimation.
 - `motor.js` plays the loop layers, shift cuts, stereo reflections and optional transients from `sounds.js`.

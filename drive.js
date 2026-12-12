@@ -5,7 +5,10 @@ const profiles = [
   {make:'Porsche',name:'911 GT3 RS', spec:'4.0 L flat-six', limit:9000, idle:1060, gears:[60,96,135,176,214,254,296]},
   {make:'Nissan',name:'GT-R R34',spec:'2.6 L RB26 twin-turbo',limit:8000,idle:890,gears:[71,113,159,202,252,299]},
   {make:'Ford',name:'Mustang GT',spec:'5.0 L crossplane V8',limit:6000,idle:740,gears:[73,124,166,210]},
-  {make:'Lexus',name:'LFA',spec:'4.8 L V10',limit:9000,idle:1010,gears:[83,128,172,219,270,325]}
+  {make:'Lexus',name:'LFA',spec:'4.8 L V10',limit:9000,idle:1010,gears:[83,128,172,219,270,325]},
+  {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310]},
+  {make:'Nissan',name:'GT-R R32',spec:'RB26 · HKS Super Drager',limit:8000,idle:900,gears:[70,115,171,225,274]},
+  {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',limit:6250,idle:770,gears:[81,125,173,229,267,299]}
 ]
 class Drive {
   constructor(model=0) {
@@ -50,7 +53,7 @@ class Drive {
       speed/car.gears[this.gear]*car.limit+power*Math.max(0,1800-speed*56))
     this.rpm+=(Math.min(car.limit,target)-this.rpm)*(1-Math.exp(-dt*(blip?3.8:this.lock>.05?18:7)))
     this.rpm=Math.min(car.limit,this.rpm)
-    return [this.rpm,this.load,this.model,this.shift,this.pop,this.crackle,this.rpm>=car.limit*.985 && power>.7]
+    return [this.rpm,this.load,this.model,this.shift,this.pop,this.crackle,this.rpm>=car.limit*.985 && power>.7,blip]
   }
 }
 class SpeedSensor {

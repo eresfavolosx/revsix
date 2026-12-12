@@ -15,15 +15,24 @@ class EngineSynth {
       this.cars=v.cars.map(c=>c.layers.map(([rpm,start,len])=>({rpm,data:slice([start,len])})))
       this.limits=v.limits
       this.hits=v.hits.map(slice)
+      this.revs=v.cars.map(c=>c.rev?slice(c.rev):null)
       return
     }
     const [rpm,,model,shift,pop,level]=v
     if(model!==this.model){
+      this.blip=null
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
       this.hit=null
       this.burst=this.cut=this.gain=0
+    }
+    // A stationary rev begins with the actual exhaust attack, at its original speed.
+    if(!rpm)this.blip=null
+    if(v[7]&&!this.drive[7]&&this.revs?.[model]){
+      this.blip=this.revs[model]
+      this.blipPos=0
+      this.blend=0
     }
     const changed=shift!==this.drive[3]
     if(changed)this.cut=.105
@@ -60,8 +69,8 @@ class EngineSynth {
       if(this.burst>0&&this.next<=0){
         this.hit=this.hits[Math.floor(Math.random()*this.hits.length)]
         this.cursor=0
-        this.pitch=.83+Math.random()*.22
-        this.strength=(level===2?.88:.51)*(.6+.4*Math.random())
+        this.pitch=.95+Math.random()*.09
+        this.strength=(level===2?.69:.34)*(.6+.4*Math.random())
         this.next=.125+Math.random()*.14
       }
       let pop=0
@@ -72,7 +81,15 @@ class EngineSynth {
       }
       const target=(.69+.42*f+.56*this.load)*(this.cut>0?.32:limiter?.83:1)
       this.gain+=(target-this.gain)*dt*72
-      const dry=engine*this.gain+pop
+      let dry=engine*this.gain+pop
+      if(this.blip){
+        const leftInClip=(this.blip.length-this.blipPos)*dt
+        const weight=this.drive[7]?Math.min(1,leftInClip/.13):0
+        this.blend+=(weight-this.blend)*dt*60
+        const mix=Math.min(this.blend,leftInClip/.025)
+        dry+=(this.blip[this.blipPos++]*1.22-dry)*mix
+        if(this.blipPos>=this.blip.length||(!this.drive[7]&&this.blend<.001))this.blip=null
+      }
       const echo=this.delay[this.head]
       this.delay[this.head]=dry
       this.head=(this.head+1)%this.delay.length

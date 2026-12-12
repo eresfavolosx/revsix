@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const {Drive,profiles,SpeedSensor}=require('./drive.js')
 const EngineSynth=require('./motor.js')
 const bank=require('./sounds.js')
-const wav=require('node:child_process').execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(bank.mp3,'base64'),maxBuffer:32000000})
+const wav=require('node:child_process').execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(bank.mp3,'base64'),maxBuffer:48000000})
 const pcm=new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
 test('every car has a recorded preview and three or more distinct layers',()=>{
  assert.equal(bank.cars.length,profiles.length)
@@ -140,4 +140,22 @@ test('clock units, old fixes and frozen positions',()=>{
  for(let i=1;i<21;i++)g.accept({coords,timestamp:i},t+i*1000)
  assert.equal(g.peak,0)
  assert.equal(g.changes,0)
+})
+
+test('parked exhaust clips run at original speed, fade on release and reset on stop',()=>{
+ for(const id of [1,6,7,8]){
+  const m=new EngineSynth(48000)
+  m.set({pcm,cars:bank.cars,hits:bank.hits,limits:profiles.map(c=>c.limit)})
+  const block=()=>m.fill(new Float32Array(4800),new Float32Array(4800))
+  m.set([4200,1,id,0,0,0,false,true])
+  block()
+  assert.equal(m.blipPos,4800)
+  assert.ok(m.blend>.99)
+  m.set([2100,0,id,0,0,0,false,false])
+  block();block()
+  assert.equal(m.blip,null)
+  m.set([0,0,id,0,0,0])
+  block()
+  assert.equal(m.hit,null)
+ }
 })

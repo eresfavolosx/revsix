@@ -7,10 +7,11 @@ const get=key=>{try{return localStorage.getItem('otd-'+key)}catch{return null}}
 const pedals=['gas','brake','rev']
 const points=new Map(), keys=new Set()
 const active=id=>keys.has(id)||[...points.values()].includes(id)
-let index=!!profiles[Number(get('recordedCar'))]?Number(get('recordedCar')):0
+const order=[6,7,8,0,1,2,3,4,5]
+let index=get('recordedCar')!==null&&!!profiles[Number(get('recordedCar'))]?Number(get('recordedCar')):6
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=4'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=5'
 let decoded,preview,previewGain,requestId=0
 const volume=$('volume')
 volume.value=get('volume')??35
@@ -126,25 +127,28 @@ function select(i){
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
-  $('count').textContent='0'+(i+1)+' / 06'
-  models.forEach((b,j)=>{
+  $('count').textContent='0'+(order.indexOf(i)+1)+' / 09'
+  models.forEach((b,pos)=>{
+    const j=order[pos]
     b.setAttribute('aria-pressed',i===j)
     b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
     b.onclick=()=>select(j)
   })
-  Array.from($('grid').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+  Array.from($('grid').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===order[j]))
   $('model').textContent=car.name
+  $('model').classList.toggle('long',car.name.length>12)
   $('spec').textContent=car.spec
-  $('trans').textContent=car.gears.length+'-speed'+(i<3?' PDK':'')
+  $('trans').textContent=car.gears.length+'-speed'+(i<3||i===6?' PDK':'')
   $('limit').textContent=fmt(car.limit)+' rpm'
   $('car').className=picture(i)
   $('car').setAttribute('aria-label',car.make+' '+car.name)
   scale()
   render()
 }
-const short=['GT3','Turbo','GT3 RS','GT-R','Mustang','LFA']
-function picture(i){i=[0,1,2,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
-profiles.forEach((profile,i)=>{
+const short=['GT3','Turbo','GT3 RS','R34','Mustang','LFA','GTS Fi','R32 HKS','GT500']
+function picture(i){i=[0,1,2,4,7,8,1,4,7][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+order.forEach(i=>{
+  const profile=profiles[i]
   const btn=document.createElement('button')
   btn.innerHTML='<span class="'+picture(i)+'"></span><small>'+profile.make+'</small>'+profile.name
   btn.onclick=()=>{select(i);$('catalog').close()}
