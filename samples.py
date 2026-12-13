@@ -1,4 +1,4 @@
-"""Build the licensed audio bank. Supply eleven files in SOUND.md order."""
+"""Build the licensed audio bank. Supply thirteen files in SOUND.md order."""
 from orders import track
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
@@ -217,7 +217,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==12
+assert len(sys.argv)==14
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -338,12 +338,62 @@ def ignition(source, t, d, flare):
     return [*append(y),flare]
 
 gallardo=ignition(11,2.91,1.72,.25)
-starts=[gallardo,ignition(2,.86,2.35,.82),ignition(3,2.22,2.15,.71),
-        ignition(4,6.02,2.47,.92),gallardo,ignition(10,.64,1.51,.18)]
+# Store the starter and the idle in one continuous region of decoded PCM.
+# The two views overlap for 240 ms, including at non-44.1 kHz output rates.
+def continuous(car, source, t, duration, flare, settle, anchor, filters):
+    raw=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(duration),
+        '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af',filters,'-f','f32le','-'])
+    y=np.frombuffer(raw,'<f').astype(float)
+    assert abs(len(y)/rate-duration)<.01
+    if source==12:
+        # Skip the cabin clunk and warning chime. Match a stable later
+        # stretch of this same cold idle to the end of the initial flare.
+        end=round(2.36*rate)
+        n=round(.18*rate)
+        a=y[end-n:end]
+        b=y[round(13.1*rate):]
+        search=b[:n+round(.42*rate)]
+        energy=np.r_[0,np.cumsum(search**2)]
+        rho=correlate(search,a,mode='valid',method='fft')/np.sqrt(
+            (energy[n:]-energy[:-n])*np.dot(a,a)+1e-12)
+        j=int(rho.argmax())
+        w=np.sin(np.linspace(0,np.pi/2,n))**2
+        mix=(a*(1-w)+b[j:j+n]*w)/np.sqrt(1-2*(1-rho[j])*w*(1-w))
+        y=np.r_[y[:end-n],mix,b[j+n:]][:round(4.55*rate)]
+        # Subdue intermittent high-frequency cabin rustle so it does not
+        # recur on each pass. Leave the firing order and starter intact.
+        tail=y[end-n:]
+        freq,_,spec=stft(tail,fs=rate,nperseg=2048,noverlap=1792)
+        rms=np.sqrt(uniform_filter1d(abs(spec)**2,11,axis=1)+1e-12)
+        cap=1.48*np.median(rms,axis=1,keepdims=True)
+        amount=np.clip((freq[:,None]-280)/380,0,1)
+        spec*=1-amount*np.clip(1-cap/rms,0,.88)
+        clean=istft(spec,fs=rate,nperseg=2048,noverlap=1792)[1][:len(tail)]
+        tail[:n]+=w*(clean[:n]-tail[:n])
+        tail[n:]=clean[n:]
+    k=round(settle*rate)
+    y*=.20/np.std(y[k:])
+    # Tame the loudest part of the catch without normalizing every pulse.
+    env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,rate//4)))
+    y/=np.maximum(1,env/.29)**.78
+    y=normalize(y)
+    y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
+    start,length=append(y)
+    loop=y[k:]
+    car['layers'][0]=[anchor,start+settle,length-settle,*joins(loop),anchor]
+    car['continuousIdle']=True
+    return [start,settle+.24,flare]
+
+gts=continuous(cars[0],12,6.55,16.85,.96,2.48,830/7500,
+    'highpass=f=38,equalizer=f=76:t=q:w=1.2:g=-4,treble=g=4:f=900')
+lfa=continuous(cars[4],13,238.78,6.8,.58,2.42,900/9000,
+    'highpass=f=42,equalizer=f=270:t=q:w=2:g=-3')
+starts=[gts,ignition(2,.86,2.35,.82),ignition(3,2.22,2.15,.71),
+        ignition(4,6.02,2.47,.92),lfa,ignition(10,.64,1.51,.18)]
 for car,start in zip(cars,starts,strict=True):
     car['startup']=start
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
     encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY and BY-SA 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY and BY-SA 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,customStart=gallardo,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')

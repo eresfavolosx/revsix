@@ -43,6 +43,9 @@ class EngineSynth {
         data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
       })))
       this.starts=cars.map(c=>c.startup?slice(c,c.startup):null)
+      if(v.custom&&v.customStart)this.starts[v.cars.length]=slice({},v.customStart)
+      this.idleOffsets=cars.map((c,i)=>c.continuousIdle?
+        (this.cars[i][0].data.byteOffset-this.starts[i].byteOffset)/Float32Array.BYTES_PER_ELEMENT:-1)
       this.revs=cars.map(c=>c.rev?slice(c,c.rev):null)
       return
     }
@@ -85,7 +88,8 @@ class EngineSynth {
     // changing profiles or recovering GPS must not play the starter.
     if(!rpm)this.startup=null
     else if(v[12]&&!this.drive[0]){
-      this.startup=this.starts?.[model]??this.starts?.[0]
+      this.startup=this.starts?.[model]
+      this.idleOffset=this.idleOffsets?.[model]??-1
       this.startPos=0
       this.startWeight=1
       this.startExit=false
@@ -321,13 +325,18 @@ class EngineSynth {
       const power=Math.max(0,Math.min(1,(throttle-.2)/.65))
       const coast=Math.max(0,1-throttle/.18)*Math.max(0,Math.min(1,(f-.15)*6))
       const lanes=this.lanes[model]
+      // Read the exact same PCM through both paths while the idle gain
+      // settles. Let the normal pitch tracking take over after the overlap.
+      const linked=this.startup&&this.idleOffset>=0
+      if(linked&&!this.startExit&&this.startPos===this.idleOffset)this.positions[0]=0
+      const sync=linked&&this.startPos>=this.idleOffset&&this.positions[0]===this.startPos-this.idleOffset
       this.weights.fill(0,0,layers.length)
       this.weight(lanes[0],f,1-power-coast)
       this.weight(lanes[1],f,power)
       this.weight(lanes[2],f,coast)
       let engine=0
       for(let j=0;j<layers.length;j++){
-        if(this.weights[j]>0)engine+=Math.sqrt(this.weights[j])*this.read(layers[j],j,f)
+        if(this.weights[j]>0)engine+=Math.sqrt(this.weights[j])*this.read(layers[j],j,sync&&j===0?layers[j].anchor:f)
       }
       if(this.run)engine=this.followRun(engine,f,dt)
       // Neighbouring takes can reinforce or cancel at the same firing
@@ -410,11 +419,11 @@ class EngineSynth {
       // perspectives. An early pedal input latches a short exit ramp.
       if(this.startup){
         const remaining=(this.startup.length-this.startPos)*dt
-        const u=Math.min(1,remaining/.62)
+        const u=linked?Math.min(1,remaining*this.rate/(this.startup.length-this.idleOffset)):Math.min(1,remaining/.62)
         this.startWeight=Math.min(this.startWeight,u*u*(3-2*u))
         if(this.startExit)this.startWeight=Math.max(0,this.startWeight-dt/.085)
         const w=this.startWeight
-        dry=(dry*(1-w)+this.startup[this.startPos++]*w)/Math.sqrt(1-2*w*(1-w))
+        dry=(dry*(1-w)+this.startup[this.startPos++]*w)/(sync?1:Math.sqrt(1-2*w*(1-w)))
         if(!w||this.startPos===this.startup.length)this.startup=null
       }
       // Lift the recording's upper midrange under load. The control follows

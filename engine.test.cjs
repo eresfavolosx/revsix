@@ -722,7 +722,7 @@ test('explicit startup plays once, exits on input and never follows profile swit
    assert.ok(m.startup.length>48000)
    assert.ok(fill(24000).some(x=>Math.abs(x)>.05))
    m.set(idle)
-   fill(110000)
+   fill(m.startup.length)
    assert.equal(m.startup,null)
    m.set(start)
    assert.equal(m.startup,null)
@@ -740,6 +740,32 @@ test('explicit startup plays once, exits on input and never follows profile swit
    m.set([0,0,id,0,0])
    assert.ok(fill(512).every(x=>x===0))
  }
- assert.deepEqual(bank.cars[0].startup,bank.cars[4].startup)
- assert.equal(new Set(bank.cars.map(c=>c.startup[0])).size,5)
+ assert.equal(new Set([...bank.cars.map(c=>c.startup[0]),bank.customStart[0]]).size,7)
+})
+
+test('GTS and LFA enter the idle loop on the same decoded sample at both output rates',()=>{
+ for(const rate of [44100,48000]){
+   const samples=rate===48000?pcm:new Float32Array(bank.cars[4].startup[0]*rate+rate*10)
+   for(const id of [0,4]){
+     const m=new EngineSynth(rate)
+     m.set({pcm:samples,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+     const frame=[profiles[id].idle,0,id,0,0,1,false,false,0,0,false,.5,true]
+     const advance=n=>m.fill(new Float32Array(n),new Float32Array(n))
+     m.set(frame)
+     const offset=m.idleOffset,overlap=m.startup.length-offset
+     assert.ok(offset>rate&&Math.abs(overlap/rate-.24)<2/rate)
+     assert.equal(m.startup.byteOffset+4*offset,m.cars[id][0].data.byteOffset)
+     advance(offset+128)
+     assert.equal(m.positions[0],128)
+     advance(overlap-128)
+     assert.equal(m.positions[0],overlap)
+     assert.equal(m.startup,null)
+     m.set([0,0,id,0,0])
+     m.set(frame)
+     advance(offset+128)
+     m.set([1700,.8,id,0,0,1])
+     advance(Math.ceil(.086*rate))
+     assert.equal(m.startup,null)
+   }
+ }
 })

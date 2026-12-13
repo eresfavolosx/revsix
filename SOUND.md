@@ -1,6 +1,6 @@
 # Exhaust recording credits
 
-The eleven tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
+The thirteen tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
 
 | Profile | Reference and uploader | Limits |
 | --- | --- | --- |
@@ -15,14 +15,22 @@ The eleven tracks are exhaust demonstrations identified by their uploaders. Exac
 | Race shift attacks | [ARMYTRIX OFFICIAL SECOND CHANNEL, 991 Turbo S](https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_S_(991)_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_dSxwdW02c2M).opus) | [Original video](https://www.youtube.com/watch?v=dSxwdW02c2M) · CC BY 3.0 as listed, independent review pending |
 | Ferrari FF ignition | [Erwin Lindsen, Ferrari FF Loud Exhaust Sound](https://commons.wikimedia.org/wiki/File:Ferrari_FF_-_engine_and_exhaust_sound_(YouTube_PsNPUYhhWU0).opus) | [Original video](https://www.youtube.com/watch?v=PsNPUYhhWU0) · engine catch only, exhaust configuration unknown |
 | Default ignition | [ARMYTRIX OFFICIAL SECOND CHANNEL, Gallardo LP560-4](https://commons.wikimedia.org/wiki/File:Lamborghini_Gallardo_LP560-4_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_MfFuN_yACDQ).opus) | [Original video](https://www.youtube.com/watch?v=MfFuN_yACDQ) · fallback for Carrera GTS, LFA and custom profiles |
+| GTS ignition and idle | [ItsPatrick, Porsche 992 Carrera 4 Gts Sound Kaltstart](https://www.youtube.com/watch?v=xLPzwdfZFok) | 6.55 s, roof closed, 4 GTS variant |
+| LFA ignition and idle | [Erock TV, LFA Revving With Loud Acceleration!!](https://www.youtube.com/watch?v=WnS831ztU0A) | 238.78 s, starter through V10 idle |
 
-Both Lexus recordings and their adaptations are distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The remaining recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as listed on Wikimedia Commons. Some uploads await independent license review. Keep these links and credits with redistributed audio. The MIT license covers code only.
+The last two uploads are marked [Creative Commons Attribution](https://support.google.com/youtube/answer/2797468) on YouTube. The two Wikimedia Lexus recordings and their adaptations are distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The other Wikimedia recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as listed on Wikimedia Commons. Some uploads await independent license review. Keep these links and credits with redistributed audio. The MIT license covers code only.
 
 ## Playback
 
 Play recording preserves source timing. The excerpts are trimmed, converted to mono, high-pass filtered, adjusted for level and faded. The bank is encoded at 44.1 kHz and 160 kbps MP3. Re-encoding cannot restore detail lost in the source.
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 57 cuts come from seven demonstrations. Some cuts overlap. Most cars have one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
+
+## Audio 21
+
+Only custom cars retain the Gallardo fallback. For the GTS and LFA the engine catch and idle use the same microphone take. The 992 Carrera 4 GTS is a related variant. Its recording has a more enclosed sound than the Fi Exhaust driving clips. The edit skips cabin noises with a correlation-aligned 180 ms splice to later idle. The LFA continues uninterrupted. Both takes are trimmed, filtered, equalized and level adjusted. The measured cold idle sound is mapped to the simulated idle speed.
+
+For 240 ms the starter and first idle layer share the same decoded samples. The engine aligns their cursors at the output sample rate and fades linearly between gains to avoid summing correlated audio twice. The normal variable loop and pitch tracking then continue. Driving input still interrupts ignition.
 
 ## Audio 20
 
@@ -85,7 +93,7 @@ GPS drive estimates load from speed differences across accepted fixes and holds 
 
 ## Rebuild
 
-Install FFmpeg, Python, NumPy and SciPy. Download the eleven files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus lfa.ogg ff.opus launch.ogg armytrix.opus turbo-armytrix.opus ff-start.opus gallardo.opus`. The script lists all cut times and generates sounds.js.
+Install FFmpeg, Python, NumPy and SciPy. Download the thirteen files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus lfa.ogg ff.opus launch.ogg armytrix.opus turbo-armytrix.opus ff-start.opus gallardo.opus gts-start.webm lfa-start.webm`. The script lists all cut times and generates sounds.js.
 
 ## Historical measurements for Audio 7
 

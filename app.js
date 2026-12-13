@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=20'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=21'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
@@ -450,7 +450,7 @@ $('start').onclick=async()=>{
     $('gas').disabled=$('brake').disabled=road
     if(road)startGPS()
     previous=performance.now()
-    drive.flareTime=(audioBank.cars[index]??audioBank.cars[0]).startup[2]
+    drive.flareTime=(audioBank.cars[index]?.startup??audioBank.customStart)[2]
     loop(previous,true)
   }catch{
     stop()
@@ -472,7 +472,7 @@ select(index)
 tuning()
 
 function sendBank(buffer){
-  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,custom:voice,limits:profiles.map(c=>c.limit)})
+  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,custom:voice,customStart:audioBank.customStart,limits:profiles.map(c=>c.limit)})
 }
 $('myCar').onclick=()=>{select(customIndex);$('catalog').close()}
 $('create').onclick=()=>{

@@ -4,11 +4,11 @@ from base64 import b64encode
 import json
 p=Path(__file__).parent
 def data(name,mime):return f'data:{mime};base64,'+b64encode((p/name).read_bytes()).decode()
-html=(p/'index.html').read_text().replace('icon.svg',data('icon.svg','image/svg+xml')).replace('?v=20','').replace('?v=3','')
+html=(p/'index.html').read_text().replace('icon.svg',data('icon.svg','image/svg+xml')).replace('?v=21','').replace('?v=3','')
 css=(p/'style.css').read_text().replace('garage.webp',data('garage.webp','image/webp'))
 for name in ['japan.webp','legends.webp','ff.webp']:css=css.replace(name,data(name,'image/webp'))
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
 for name in ['sounds.js','motor.js','drive.js','custom.js','telemetry.js','app.js']:
-    js=(p/name).read_text().replace("workletURL='motor.js?v=20'","workletURL=URL.createObjectURL(new Blob(["+json.dumps((p/'motor.js').read_text())+"],{type:'application/javascript'}))")
+    js=(p/name).read_text().replace("workletURL='motor.js?v=21'","workletURL=URL.createObjectURL(new Blob(["+json.dumps((p/'motor.js').read_text())+"],{type:'application/javascript'}))")
     html=html.replace(f'<script src="{name}"></script>','<script>'+js+'</script>')
 Path('Tesla-Gas.html').write_text(html)

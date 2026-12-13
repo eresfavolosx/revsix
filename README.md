@@ -4,7 +4,7 @@ Tesla Gas is an independent engine sound simulator for a foreground browser. It 
 
 ## Try it
 
-[Open Tesla Gas](https://teslagas.novu.works/?audio=20) · [Firebase URL](https://open-tesla-drive.web.app/?audio=20)
+[Open Tesla Gas](https://teslagas.novu.works/?audio=21) · [Firebase URL](https://open-tesla-drive.web.app/?audio=21)
 
 **Exhaust** starts with a dry, centred sound. **Cabin** adds interior colour and reflections. The choice persists. Open the information button after starting audio to see the current output. With **Rear** selected, both mixes use the surround pair on supported quad or 5.1 outputs. On stereo, only Cabin uses virtual rear positioning. Select Direct stereo to bypass rear routing. For a physical rear bias on a stereo vehicle browser, adjust Media Player settings while parked. Drag Balance toward the rear seats. This affects other media. See the [Model Y manual](https://www.tesla.com/ownersmanual/modely/en_us/Owners_Manual.pdf#page=180).
 
@@ -13,7 +13,7 @@ Run `python3 -m http.server 8080 --bind 127.0.0.1` and visit http://localhost:80
 Set up while parked. Keep volume low enough to hear warnings. Use automatic mode on the road. Have a passenger handle changes. Some in-car browsers restrict media, geolocation or background execution. A phone connected over Bluetooth is another playback option. The page stops audio and GPS when hidden.
 
 - Select a car and tap Play recording with the engine off to hear an excerpt at its original speed.
-- Start engine plays a recorded startup and blends into idle. The GTS, LFA and custom profiles use a Gallardo fallback. Hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
+- Start engine plays a recorded startup and blends into idle. The 992 Carrera 4 GTS and Lexus LFA run into idle from their own recordings. Only custom profiles use the Gallardo fallback. Hold Gas (up arrow) in Test drive. Lift to coast or hold Brake (down arrow). Hold Rev (space) at rest. Tap speed to switch mph and km/h.
 - Auto shifts according to load and acceleration, settles into a higher gear at cruise and kicks down when acceleration resumes. Choose Manual to hold gears at redline. Tap −/+ or use left/right arrows. A downshift above the next gear's limit is blocked. Switching modes keeps the engine running and defaults to Auto.
 - Crackle starts in Sport. During sustained hard acceleration, listen for a short pop as RPM climbs through 62% of redline. Race adds a Turbo S exhaust blast at the shift cut, followed by a longer crackle. Downshifts delay the blast for the rev match. Lifting above 2,450 RPM and loaded gear changes can add a recorded burst. Loaded upshifts and rev-matched downshifts take priority over an earlier lift. High-RPM shifts can also trigger after releasing the accelerator. Lift at high RPM to hear spaced exhaust pops that subside as revs fall. Off keeps the shifts and rev matching without the extra accents.
 - Select GPS drive, start and grant location. Reported speed takes precedence. When speed is missing or near zero, successive positions provide a distance estimate. GPS · Stationary means no measurable motion, GPS · Estimated uses changing positions, and GPS · Live uses reported speed. When updates stall the app alternates location accuracy modes and restarts the watch. Coarse speed or sparse position changes need confirmation. After parking, stop the engine to review the session summary. Speed expires after 5.5 seconds by default. After two consistent slow intervals between moving fixes, GPS · Last speed labels a held value until the expected interval plus 1.5 seconds, capped at 13.5 seconds. A stale incoming fix cannot restart the timer. Frozen or unavailable positions cannot reliably provide speed. GPS lag, road noise and Bluetooth latency affect the result.
@@ -57,13 +57,13 @@ With the local server running on port 8080, run the following commands. The firs
 
 ```sh
 mkdir -p ../listen/baseline
-git archive e992734 drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
-CRACKLE=2 node ../listen/baseline/render.cjs ../listen/v19
-CRACKLE=2 node render.cjs ../listen/v20
+git archive 5d26919 drive.js motor.js sounds.js render.cjs | tar -x -C ../listen/baseline
+CRACKLE=2 node ../listen/baseline/render.cjs ../listen/v20
+CRACKLE=2 node render.cjs ../listen/v21
 CRACKLE=2 MIX=cabin node render.cjs ../listen/cabin
 python3 routing.py http://localhost:8080 ../listen/cabin ../listen/rear
-python3 compare.py ../listen/v19 ../listen/v20 ../listen/player ../listen/rear
-python3 analyze.py ../listen/v19 ../listen/v20
+python3 compare.py ../listen/v20 ../listen/v21 ../listen/player ../listen/rear
+python3 analyze.py ../listen/v20 ../listen/v21
 ```
 
 Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 19, Exhaust and Cabin at the same timestamp. The final trial has two manual downshifts. Both versions use Race throughout. The source excerpts are independent demonstrations. The renderer accepts `CRACKLE=0` for Off, `CRACKLE=2` for Race and `VOLUME=100` to test the brightest setting. The output gain stays at unity for peak checks.
