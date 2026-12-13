@@ -38,6 +38,7 @@ class EngineSynth {
       this.hits=clips('hits')
       this.pulls=clips('pull')
       this.shiftPops=clips('shiftPops')
+      this.raceCuts=clips('raceCuts')
       this.runs=cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
         data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
       })))
@@ -62,6 +63,7 @@ class EngineSynth {
       this.boost=this.limitPhase=this.match=0
       this.release=null
       this.lastHit=-1
+      this.raceCut=null
       this.popIndex=-1
       this.shiftPop=null
       this.pullReady=true
@@ -141,6 +143,7 @@ class EngineSynth {
     const shiftFire=changed&&(highShift||(down?fraction>.29:
       fraction>.31&&Math.max(this.drive[1],v[1])>.28))
     if(!rpm||!level||changed)this.shiftPop=null
+    if(!rpm||level!==2||changed)this.raceCut=null
     const releases=this.shiftPops?.[model]
     if(rpm&&level&&shiftFire&&releases?.length){
       this.popIndex=this.popIndex<0?Math.floor(Math.random()*releases.length):
@@ -148,8 +151,18 @@ class EngineSynth {
       this.shiftPop=releases[this.popIndex]
       this.popPos=-Math.round(this.rate*(down?.104:this.shiftLength*.15))
       this.popRate=[1,.98,1.055,.89,1.09,1.025][model]
-      this.popEnd=Math.min(this.shiftPop.length,this.rate*(down?(level===2?.46:.365):(level===2?.29:.225)))
-      this.popGain=(level===2?1.01:.71)*(.61+.39*Math.min(1,fraction))*[1,.97,.91,.98,1.29,1.28][model]
+      // In Race the ignition cut lands before the longer GTS afterfire.
+      // Downshifts give the rev-match room to speak first.
+      const cuts=this.raceCuts?.[model]
+      if(level===2&&cuts?.length){
+        this.raceCut=cuts[this.popIndex%cuts.length]
+        this.racePos=-Math.round(this.rate*(down?.118:.012))
+        const energy=Math.min(1,fraction*1.22)
+        this.raceGain=(down?(model>=4?1.27:1.13):1.42)*(.52+.48*energy)
+        this.popPos=-Math.round(this.rate*(down?.179:.067))
+      }
+      this.popEnd=Math.min(this.shiftPop.length,this.rate*(down?(level===2?.455*Math.min(1,this.popRate):.365):(level===2?.342:.225)))
+      this.popGain=(level===2?(down?1.18:1.08):.71)*(.61+.39*Math.min(1,fraction))*[1,.97,.91,.98,1.29,1.28][model]
     }
     // A new gear or throttle application cancels the remaining coast
     // events. Only a real lift arms them, never a downshift by itself.
@@ -390,6 +403,18 @@ class EngineSynth {
       const aim=focus*(this.run?1-.72*this.runMix:1)*(.12+.88*throttle)*(.48+.52*f)*(1-this.cabin)
       this.presence+=(aim-this.presence)*dt*16
       dry+=this.presence*(this.upper-this.bass-.08*this.bass)
+      if(this.raceCut){
+        const p=this.racePos
+        if(p>=0){
+          const elapsed=p*dt
+          // Trim only the engine at the leading edge of the cut. No
+          // compressor recovery or level change on the following gear.
+          const notch=Math.min(1,elapsed/.008)*Math.max(0,1-elapsed/.075)
+          dry=dry*(1-.32*notch)+this.interpolate(this.raceCut,p)*this.raceGain
+        }
+        this.racePos+=p<0?1:this.popRate
+        if(this.racePos>=this.raceCut.length)this.raceCut=null
+      }
       if(this.shiftPop){
         const p=this.popPos
         if(p>=0){

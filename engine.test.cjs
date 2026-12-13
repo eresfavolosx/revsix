@@ -677,3 +677,31 @@ test('loaded shifts cut through a pending lift, even below the high RPM gate',()
     }
   }finally{Math.random=random}
 })
+
+test('Race has a dedicated immediate upshift pulse and a delayed downshift pulse',()=>{
+  for(const [id,car] of profiles.entries())for(const level of [0,1,2])for(const down of [true,false]){
+    const m=new EngineSynth(48000)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+    const play=ms=>{
+      const l=new Float32Array(ms*48)
+      m.fill(l,l.slice())
+      assert.ok(l.every(x=>Number.isFinite(x)&&Math.abs(x)<=.876))
+    }
+    m.set([car.limit*(down?.51:.85),down?0:1,id,0,0,level,false,false,down?2:1,0])
+    play(250)
+    m.set([car.limit*(down?.73:.57),down?0:1,id,1,0,level,false,false,down?1:2,car.limit*.73])
+    assert.equal(!!m.raceCut,level===2)
+    if(level===2){
+      assert.equal(m.raceCuts[id].length,5)
+      assert.ok(m.raceCuts[id].includes(m.raceCut))
+      play(35)
+      assert.equal(m.racePos<0,down)
+      assert.ok(m.popPos<0)
+      play(100)
+      if(down)assert.ok(m.racePos>0)
+    }
+    play(550)
+    assert.equal(m.raceCut,null)
+    assert.equal(m.shiftPop,null)
+  }
+})

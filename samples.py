@@ -1,4 +1,4 @@
-"""Build the licensed audio bank. Supply eight files in SOUND.md order."""
+"""Build the licensed audio bank. Supply nine files in SOUND.md order."""
 from orders import track
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
@@ -217,7 +217,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==9
+assert len(sys.argv)==10
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -312,6 +312,17 @@ for t,d in [(17.405,.47),(19.74,.46),(22.34,.43),(24.785,.405),(26.95,.47)]:
     # Keep natural decays and use a common peak ceiling for each excerpt.
     pos=append(y*(.9/np.max(abs(y))))
     for car in cars:car['shiftPops'].append(pos)
+# Race ignition-cut accents. Keep the actual first pressure pulse and
+# its decay from the Turbo S valve-open releases. No generated impacts.
+x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[9],
+    '-ac','1','-ar',str(rate),'-af','highpass=f=65,lowpass=f=9600','-f','f32le','-']),'<f')
+flashes=[]
+for t,d in [(21.269,.132),(22.719,.144),(24.34,.135),(26.26,.151),(28.409,.126)]:
+    y=clip(t,d)
+    y[:176]*=np.sin(np.linspace(0,np.pi/2,176))**2
+    y[-2500:]*=np.cos(np.linspace(0,np.pi/2,2500))**2
+    flashes.append(append(y*(.94/np.max(abs(y)))))
+for car in cars:car['raceCuts']=flashes
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
