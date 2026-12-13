@@ -705,3 +705,41 @@ test('Race has a dedicated immediate upshift pulse and a delayed downshift pulse
     assert.equal(m.shiftPop,null)
   }
 })
+
+test('explicit startup plays once, exits on input and never follows profile switches',()=>{
+ for(const [id,p] of profiles.entries()){
+   const m=new EngineSynth(48000)
+   m.set({pcm,cars:bank.cars,limits:profiles.map(c=>c.limit)})
+   const idle=[p.idle,0,id,0,0,1,false,false,0,0,false,.5]
+   const start=[...idle,true]
+   const fill=n=>{
+     const l=new Float32Array(n)
+     m.fill(l,l.slice())
+     assert.ok(l.every(x=>Number.isFinite(x)&&Math.abs(x)<1))
+     return l
+   }
+   m.set(start)
+   assert.ok(m.startup.length>48000)
+   assert.ok(fill(24000).some(x=>Math.abs(x)>.05))
+   m.set(idle)
+   fill(110000)
+   assert.equal(m.startup,null)
+   m.set(start)
+   assert.equal(m.startup,null)
+   m.set([0,0,id,0,0])
+   m.set(start)
+   fill(1000)
+   m.set([1800,.6,id,0,0,1])
+   fill(4800)
+   assert.equal(m.startup,null)
+   m.set([0,0,id,0,0])
+   m.set(start)
+   fill(1000)
+   m.set([850,0,(id+1)%profiles.length,0,0,1])
+   assert.equal(m.startup,null)
+   m.set([0,0,id,0,0])
+   assert.ok(fill(512).every(x=>x===0))
+ }
+ assert.deepEqual(bank.cars[0].startup,bank.cars[4].startup)
+ assert.equal(new Set(bank.cars.map(c=>c.startup[0])).size,5)
+})

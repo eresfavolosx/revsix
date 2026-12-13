@@ -11,7 +11,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=19'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=20'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
@@ -381,7 +381,7 @@ function switchMode(next){
 }
 $('test').onclick=()=>switchMode(false)
 $('road').onclick=()=>switchMode(true)
-function loop(now){
+function loop(now,ignite=false){
   if(!running)return
   const dt=Math.min(.1,Math.max(.001,(now-previous)/1000))
   previous=now
@@ -402,6 +402,7 @@ function loop(now){
   if(index===customIndex)audioFrame[5]=0
   audioFrame[10]=cabin
   audioFrame[11]=Number(volume.value)/100
+  audioFrame[12]=ignite
   node.send(audioFrame)
   tickMeters(now,dt)
   render()
@@ -449,7 +450,8 @@ $('start').onclick=async()=>{
     $('gas').disabled=$('brake').disabled=road
     if(road)startGPS()
     previous=performance.now()
-    loop(previous)
+    drive.flareTime=(audioBank.cars[index]??audioBank.cars[0]).startup[2]
+    loop(previous,true)
   }catch{
     stop()
     $('hint').textContent='Audio could not start. Try a browser with Web Audio enabled.'

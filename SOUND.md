@@ -1,6 +1,6 @@
 # Exhaust recording credits
 
-The nine tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
+The eleven tracks are exhaust demonstrations identified by their uploaders. Exact microphone positions, engine speeds and vehicle histories are unverified. Artwork illustrates the vehicle family and can differ from the recorded model year.
 
 | Profile | Reference and uploader | Limits |
 | --- | --- | --- |
@@ -13,6 +13,8 @@ The nine tracks are exhaust demonstrations identified by their uploaders. Exact 
 | Lexus LFA launch | [Edvvc, Goodwood 2010](https://commons.wikimedia.org/wiki/File:Lexus_LF-A.ogg) | Moving source, crowd and microphone distance affect sound |
 | Shift crackles | [ARMYTRIX OFFICIAL SECOND CHANNEL, 2018 Carrera GTS](https://commons.wikimedia.org/wiki/File:Porsche_Carrera_GTS_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_x6mT05Eoleg).opus) | [Original video](https://www.youtube.com/watch?v=x6mT05Eoleg) · CC BY 3.0 as listed, independent review pending |
 | Race shift attacks | [ARMYTRIX OFFICIAL SECOND CHANNEL, 991 Turbo S](https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_S_(991)_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_dSxwdW02c2M).opus) | [Original video](https://www.youtube.com/watch?v=dSxwdW02c2M) · CC BY 3.0 as listed, independent review pending |
+| Ferrari FF ignition | [Erwin Lindsen, Ferrari FF Loud Exhaust Sound](https://commons.wikimedia.org/wiki/File:Ferrari_FF_-_engine_and_exhaust_sound_(YouTube_PsNPUYhhWU0).opus) | [Original video](https://www.youtube.com/watch?v=PsNPUYhhWU0) · engine catch only, exhaust configuration unknown |
+| Default ignition | [ARMYTRIX OFFICIAL SECOND CHANNEL, Gallardo LP560-4](https://commons.wikimedia.org/wiki/File:Lamborghini_Gallardo_LP560-4_with_Armytrix_exhaust_-_engine_and_exhaust_sound_(YouTube_MfFuN_yACDQ).opus) | [Original video](https://www.youtube.com/watch?v=MfFuN_yACDQ) · fallback for Carrera GTS, LFA and custom profiles |
 
 Both Lexus recordings and their adaptations are distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The remaining recordings and edits use [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) as listed on Wikimedia Commons. Some uploads await independent license review. Keep these links and credits with redistributed audio. The MIT license covers code only.
 
@@ -21,6 +23,10 @@ Both Lexus recordings and their adaptations are distributed under [CC BY-SA 3.0]
 Play recording preserves source timing. The excerpts are trimmed, converted to mono, high-pass filtered, adjusted for level and faded. The bank is encoded at 44.1 kHz and 160 kbps MP3. Re-encoding cannot restore detail lost in the source.
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 57 cuts come from seven demonstrations. Some cuts overlap. Most cars have one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
+
+## Audio 20
+
+Startup excerpts run once at recorded speed. Turbo S, GT-R R32 and GT500 use their existing source files. The separate FF excerpt begins as the engine catches. The Gallardo is a shared fallback, not a recording of the selected car. The builder trims and high-pass filters each excerpt, adjusts the level, fades the leading edge and reduces pre-ignition noise on two clips. Playback crossfades over the final 620 ms or exits within 85 ms of driving input. Source preview is independent.
 
 ## Audio 19
 
@@ -79,7 +85,7 @@ GPS drive estimates load from speed differences across accepted fixes and holds 
 
 ## Rebuild
 
-Install FFmpeg, Python, NumPy and SciPy. Download the nine files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus lfa.ogg ff.opus launch.ogg armytrix.opus turbo-armytrix.opus`. The script lists all cut times and generates sounds.js.
+Install FFmpeg, Python, NumPy and SciPy. Download the eleven files in table order. Run `python3 samples.py gts.opus turbo.opus r32.opus gt500.opus lfa.ogg ff.opus launch.ogg armytrix.opus turbo-armytrix.opus ff-start.opus gallardo.opus`. The script lists all cut times and generates sounds.js.
 
 ## Historical measurements for Audio 7
 

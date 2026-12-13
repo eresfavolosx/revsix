@@ -98,7 +98,7 @@ class Drive {
     const matched=speed/car.gears[this.gear]*car.limit
     const blipRPM=Math.min(360,matched*.095)*Math.sin(Math.PI*this.match/.19)
     const rebound=this.compliance(dt,power-(speed>2?.17:0),direction)
-    const flare=1150*Math.exp(-(((this.age-.29)/.2)**2))
+    const flare=1150*Math.exp(-(((this.age-(this.flareTime??.29))/.2)**2))
     const target=blip?car.limit*.985:Math.max(car.idle+flare+Math.sin(17*this.age)*15,
       matched+blipRPM+power*Math.max(0,1800-speed*56))
     this.rpm+=(Math.min(car.limit,target+rebound)-this.rpm)*(1-Math.exp(-dt*(blip?3.8:this.engage>0?(this.model<2?35:23):this.lock>.05?18:7)))

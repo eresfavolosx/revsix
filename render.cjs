@@ -15,6 +15,7 @@ for(const [id,name] of ['gts','turbo','r32','gt500','lfa','ff'].slice(0,profiles
   let seed=20261212
   Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const motor=new Synth(rate),drive=new Drive(id)
+  drive.flareTime=bank.cars[id].startup?.[2]
   if(process.env.CRACKLE)drive.crackle=Number(process.env.CRACKLE)
   motor.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
   const l=new Float32Array(800),r=new Float32Array(800),blocks=[],log=[]
@@ -25,6 +26,7 @@ for(const [id,name] of ['gts','turbo','r32','gt500','lfa','ff'].slice(0,profiles
       frame[10]=process.env.MIX==='cabin'
       // Output remains at unity for peak analysis. Match the in-app tone.
       frame[11]=Number(process.env.VOLUME??35)/100
+      frame[12]=blocks.length===0
       motor.set(frame)
       motor.fill(l,r)
       const block=new Float32Array(1600)

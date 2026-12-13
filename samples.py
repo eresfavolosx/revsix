@@ -1,4 +1,4 @@
-"""Build the licensed audio bank. Supply nine files in SOUND.md order."""
+"""Build the licensed audio bank. Supply eleven files in SOUND.md order."""
 from orders import track
 import sys,subprocess,json,base64,tempfile
 from pathlib import Path
@@ -217,7 +217,7 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==10
+assert len(sys.argv)==12
 cars=[]
 for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -323,6 +323,25 @@ for t,d in [(21.269,.132),(22.719,.144),(24.34,.135),(26.26,.151),(28.409,.126)]
     y[-2500:]*=np.cos(np.linspace(0,np.pi/2,2500))**2
     flashes.append(append(y*(.94/np.max(abs(y)))))
 for car in cars:car['raceCuts']=flashes
+# One-shot ignition at source speed. Append after the existing bank so
+# these clips do not shift any of the driving or gear change offsets.
+def ignition(source, t, d, flare):
+    raw=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(d),
+        '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af','highpass=f=36','-f','f32le','-'])
+    y=np.frombuffer(raw,'<f').astype(float)
+    assert abs(len(y)/rate-d)<.01 and np.std(y)>.001
+    y*=min(.91/np.max(abs(y)),.20/np.std(y))
+    # Reduce ambient hiss and starter clatter ahead of the ignition peak.
+    if source in (2,3):
+        y*=np.interp(np.arange(len(y))/rate,[0,flare-.27,flare-.08],[.37,.56,1])
+    y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
+    return [*append(y),flare]
+
+gallardo=ignition(11,2.91,1.72,.25)
+starts=[gallardo,ignition(2,.86,2.35,.82),ignition(3,2.22,2.15,.71),
+        ignition(4,6.02,2.47,.92),gallardo,ignition(10,.64,1.51,.18)]
+for car,start in zip(cars,starts,strict=True):
+    car['startup']=start
 with tempfile.TemporaryDirectory() as tmp:
     audio=Path(tmp)/'sounds.mp3'
     subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)

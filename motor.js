@@ -42,6 +42,7 @@ class EngineSynth {
       this.runs=cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
         data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
       })))
+      this.starts=cars.map(c=>c.startup?slice(c,c.startup):null)
       this.revs=cars.map(c=>c.rev?slice(c,c.rev):null)
       return
     }
@@ -50,6 +51,7 @@ class EngineSynth {
     if(model!==this.model){
       this.run=null
       this.usedRuns=0
+      this.startup=null
       this.runMix=0
       this.blip=null
       this.tone=this.wall=this.rpm=this.load=0
@@ -79,6 +81,16 @@ class EngineSynth {
       this.hit=null
       this.burst=this.cut=this.gain=0
     }
+    // Only an explicit engine start can trigger ignition. A moving car
+    // changing profiles or recovering GPS must not play the starter.
+    if(!rpm)this.startup=null
+    else if(v[12]&&!this.drive[0]){
+      this.startup=this.starts?.[model]??this.starts?.[0]
+      this.startPos=0
+      this.startWeight=1
+      this.startExit=false
+    }
+    if(this.startup&&(v[7]||v[1]>.05||v[9]>300||shift!==this.drive[3]))this.startExit=true
     // A stationary rev begins with the actual exhaust attack, at its original speed.
     if(!rpm)this.blip=null
     if(v[7]&&!this.drive[7]&&this.revs?.[model]){
@@ -393,6 +405,17 @@ class EngineSynth {
         const mix=this.blend
         dry=(dry*(1-mix)+this.blip[this.blipPos++]*1.06*mix)/Math.sqrt(1-2*mix*(1-mix))
         if(this.blipPos>=this.blip.length||(!weight&&mix<.001))this.blip=null
+      }
+      // Blend before tone shaping and limiting, preserving both output
+      // perspectives. An early pedal input latches a short exit ramp.
+      if(this.startup){
+        const remaining=(this.startup.length-this.startPos)*dt
+        const u=Math.min(1,remaining/.62)
+        this.startWeight=Math.min(this.startWeight,u*u*(3-2*u))
+        if(this.startExit)this.startWeight=Math.max(0,this.startWeight-dt/.085)
+        const w=this.startWeight
+        dry=(dry*(1-w)+this.startup[this.startPos++]*w)/Math.sqrt(1-2*w*(1-w))
+        if(!w||this.startPos===this.startup.length)this.startup=null
       }
       // Lift the recording's upper midrange under load. The control follows
       // throttle and the volume slider, never instantaneous signal peaks.
