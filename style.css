@@ -31,6 +31,7 @@
   --track:#383a3e;
   --dialog-bg:#18191c;
   --studio-bg:transparent;
+  --hover-bright:1.15;
   font:16px/1.35 Arial,Helvetica,sans-serif;
   color:var(--ink);
   background:var(--base);
@@ -44,13 +45,13 @@
     --start-stop-bg:#fde8e6;
     --start-stop-border:#c62116;
     --start-stop-ink:#99170f;
-    --base:#f2f3f6;
+    --base:#ffffff;
     --base-glow:#ffffff;
-    --surface:#ffffff;
-    --surface2:#e6e8ee;
-    --surface-hi:#d6dae4;
-    --edge:#c4c8d1;
-    --edge-strong:#8f95a3;
+    --surface:#f4f5f8;
+    --surface2:#e7e9ef;
+    --surface-hi:#ffffff;
+    --edge:#d2d6e0;
+    --edge-strong:#9aa0ae;
     --ink:#101216;
     --ink-muted:#2d313a;
     --quiet:#4d525e;
@@ -64,10 +65,11 @@
     --rim-mid:#e2e5ec;
     --rim-bot:#b8bdc8;
     --face-in:#ffffff;
-    --face-out:#eef0f5;
+    --face-out:#f4f6fa;
     --track:#cfd3dc;
     --dialog-bg:#ffffff;
     --studio-bg:#0e1014;
+    --hover-bright:.95;
   }
 }
 :root[data-theme="light"],:root:has(> head > meta[name="color-scheme"][content="light"]){
@@ -79,13 +81,13 @@
   --start-stop-bg:#fde8e6;
   --start-stop-border:#c62116;
   --start-stop-ink:#99170f;
-  --base:#f2f3f6;
+  --base:#ffffff;
   --base-glow:#ffffff;
-  --surface:#ffffff;
-  --surface2:#e6e8ee;
-  --surface-hi:#d6dae4;
-  --edge:#c4c8d1;
-  --edge-strong:#8f95a3;
+  --surface:#f4f5f8;
+  --surface2:#e7e9ef;
+  --surface-hi:#ffffff;
+  --edge:#d2d6e0;
+  --edge-strong:#9aa0ae;
   --ink:#101216;
   --ink-muted:#2d313a;
   --quiet:#4d525e;
@@ -99,18 +101,20 @@
   --rim-mid:#e2e5ec;
   --rim-bot:#b8bdc8;
   --face-in:#ffffff;
-  --face-out:#eef0f5;
+  --face-out:#f4f6fa;
   --track:#cfd3dc;
   --dialog-bg:#ffffff;
   --studio-bg:#0e1014;
+  --hover-bright:.95;
 }
 :root[data-theme="dark"],:root:has(> head > meta[name="color-scheme"][content="dark"]){
   color-scheme:dark;
 }
 
 *{box-sizing:border-box}
+html{background:var(--base)}
 body,h1,h2,p{margin:0}
-body{background:radial-gradient(ellipse at 38% 40%,var(--base-glow) 0,transparent 64%);min-height:100vh}
+body{background-color:var(--base);background-image:radial-gradient(ellipse at 38% 40%,var(--base-glow) 0,transparent 64%);min-height:100vh}
 button,input,select{font:inherit;color:inherit;touch-action:manipulation}
 button{background:none;border:0;border-radius:12px;font-weight:600;display:flex;justify-content:center;align-items:center;gap:.55em;padding:0;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -320,7 +324,7 @@ dialog .secondary,#myCar{background:var(--surface2);color:var(--ink);border:1px 
 .placement select{width:auto;margin-top:0}
 
 @media(hover:hover){
-  button:not(:disabled):hover{filter:brightness(1.15)}
+  button:not(:disabled):hover{filter:brightness(var(--hover-bright,1.15))}
   .tools button:hover{background:var(--surface2)}
 }
 

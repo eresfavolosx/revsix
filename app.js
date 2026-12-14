@@ -21,7 +21,7 @@ let decoded,preview,previewGain,requestId=0
 const lightQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: light)'):{matches:false}
 const reducedMotionQuery=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false}
 const colorMeta=document.querySelector('meta[name="color-scheme"]')
-const themeColorMeta=document.querySelector('meta[name="theme-color"]')
+const themeColorMetas=[...document.querySelectorAll('meta[name="theme-color"]')]
 function effectiveTheme(){
   const stored=get('theme')
   if(stored==='light'||stored==='dark')return stored
@@ -33,11 +33,17 @@ function applyTheme(){
   if(stored==='light'||stored==='dark'){
     document.documentElement.dataset.theme=stored
     if(colorMeta)colorMeta.content=stored
+    for(const m of themeColorMetas)m.content=activeTheme==='light'?'#ffffff':'#0a0b0d'
   }else{
     delete document.documentElement.dataset.theme
     if(colorMeta)colorMeta.content='light dark'
+    if(themeColorMetas.length>=2){
+      themeColorMetas[0].content='#ffffff'
+      themeColorMetas[1].content='#0a0b0d'
+    }else if(themeColorMetas[0]){
+      themeColorMetas[0].content=activeTheme==='light'?'#ffffff':'#0a0b0d'
+    }
   }
-  if(themeColorMeta)themeColorMeta.content=activeTheme==='light'?'#f2f3f6':'#0a0b0d'
   const btn=$('themeToggle')
   if(btn){
     const next=activeTheme==='light'?'dark':'light'
