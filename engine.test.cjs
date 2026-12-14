@@ -3,8 +3,34 @@ const assert=require('node:assert/strict')
 const {Drive,profiles,SpeedSensor}=require('./drive.js')
 const EngineSynth=require('./motor.js')
 const bank=require('./sounds.js')
-const wav=require('node:child_process').execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(bank.mp3,'base64'),maxBuffer:48000000})
-const pcm=new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
+function decodeMp3(base64){
+ const cp=require('node:child_process')
+ try{
+  const wav=cp.execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(base64,'base64'),maxBuffer:48000000})
+  return new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
+ }catch(err){
+  if(err.code!=='ENOENT')throw err
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+  const mp3Path=path.join(os.tmpdir(),`revsix-${process.pid}.mp3`)
+  const wavPath=path.join(os.tmpdir(),`revsix-${process.pid}.wav`)
+  try{
+   fs.writeFileSync(mp3Path,Buffer.from(base64,'base64'))
+   cp.execFileSync('afconvert',['-f','WAVE','-d','LEF32@48000','-c','1',mp3Path,wavPath])
+   const buf=fs.readFileSync(wavPath)
+   let off=12
+   while(off+8<=buf.length){
+    const id=buf.toString('ascii',off,off+4)
+    const size=buf.readUInt32LE(off+4)
+    if(id==='data')return new Float32Array(buf.buffer,buf.byteOffset+off+8,size/4).subarray(576)
+    off+=8+size+(size&1)
+   }
+   throw new Error('WAV data chunk not found')
+  }finally{
+   for(const f of [mp3Path,wavPath])try{fs.unlinkSync(f)}catch{}
+  }
+ }
+}
+const pcm=decodeMp3(bank.mp3)
 test('every car has a recorded preview and three or more distinct layers',()=>{
  assert.equal(bank.cars.length,profiles.length)
  for(const c of bank.cars){
@@ -768,4 +794,128 @@ test('GTS and LFA enter the idle loop on the same decoded sample at both output 
      assert.equal(m.startup,null)
    }
  }
+})
+
+test('gentle throttle progression scales Drive load, speed and EngineSynth RMS monotonically',()=>{
+  const results=[]
+  for(const level of [.2,.55,1]){
+    const d=new Drive(0)
+    for(let i=0;i<90;i++)d.step(1/60,level,false,false)
+    results.push({speed:d.speed,load:d.load})
+  }
+  assert.ok(results[0].load<results[1].load && results[1].load<results[2].load,'load should rise monotonically with continuous gas')
+  assert.ok(results[0].speed<results[1].speed && results[1].speed<results[2].speed,'speed should rise monotonically with continuous gas')
+  for(const cabin of [false,true]){
+    const rms=[]
+    for(const load of [0,.25,1]){
+      const m=new EngineSynth(48000)
+      m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+      const l=new Float32Array(2400),r=new Float32Array(2400)
+      for(let i=0;i<10;i++){
+        m.set([4200,load,0,0,0,0,false,false,1,0,cabin,.5])
+        m.fill(l,r)
+      }
+      let p=0
+      for(let i=0;i<l.length;i++)p+=l[i]*l[i]
+      rms.push(Math.sqrt(p/l.length))
+    }
+    assert.ok(rms[0]<rms[1] && rms[1]<rms[2],`RMS should rise with load (cabin=${cabin}): ${rms.join(', ')}`)
+  }
+})
+
+test('smooth lift-off avoids false pops while snap lift after hot pull triggers overrun',()=>{
+  const gradual=new Drive(0)
+  for(let i=0;i<180;i++)gradual.step(1/60,.85,false,false)
+  assert.ok(gradual.heat>.18,'pull should warm exhaust heat')
+  let gradualPop=0
+  for(let i=0;i<90;i++){
+    const g=Math.max(0,.85*(1-i/89))
+    gradual.step(1/60,g,false,false)
+    if(gradual.pop>0)gradualPop++
+  }
+  assert.equal(gradualPop,0,'gradual lift-off should not trigger false pops')
+  const mSmooth=new EngineSynth(48000)
+  mSmooth.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+  mSmooth.set([5200,.8,0,0,0,1,false,false,1,0,false,.5,false,.6,0])
+  mSmooth.rpm=5200
+  mSmooth.set([5100,.05,0,0,1,1,false,false,1,0,false,.5,false,.6,-.7])
+  assert.equal(mSmooth.burst,0,'slow liftRate should suppress overrun burst')
+
+  const snap=new Drive(0)
+  for(let i=0;i<180;i++)snap.step(1/60,1,false,false)
+  let snapPop=0,minLiftRate=0
+  for(let i=0;i<25;i++){
+    snap.step(1/60,0,false,false)
+    if(snap.pop>0)snapPop++
+    minLiftRate=Math.min(minLiftRate,snap.liftRate)
+  }
+  assert.ok(snapPop>0 && minLiftRate<-1.8,'snap lift after hot pull should trigger pop and fast negative liftRate')
+  const mSnap=new EngineSynth(48000)
+  mSnap.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+  mSnap.set([5200,1,0,0,0,1,false,false,1,0,false,.5,false,.6,0])
+  mSnap.rpm=5200
+  mSnap.set([5000,0,0,0,1,1,false,false,1,0,false,.5,false,.6,-4.5])
+  assert.ok(mSnap.burst>0,'snap liftRate with hot exhaust should arm overrun burst')
+})
+
+test('fast asymmetric GPS lift-off commits deceleration immediately and drops Drive load quickly',()=>{
+  const g=new SpeedSensor(),d=new Drive(0)
+  const fix=(t,ms)=>g.accept({timestamp:t,coords:{speed:ms,accuracy:4,latitude:18,longitude:-66}})
+  assert.ok(fix(1000,10))
+  assert.ok(fix(1500,13))
+  assert.ok(g.acceleration(1600)>10,'accelerating GPS fixes should report positive accel')
+  for(let i=0;i<30;i++)d.step(1/60,false,false,false,g.read(1600+i*16),g.acceleration(1600+i*16))
+  const pullLoad=d.load
+  assert.ok(pullLoad>.6,'accelerating GPS should raise Drive load')
+  assert.ok(fix(2100,12.2))
+  assert.ok(g.acceleration(2150)<0,'falling GPS speed should commit negative accel immediately with zero deadband')
+  for(let i=0;i<18;i++)d.step(1/60,false,false,false,g.read(2150+i*16),g.acceleration(2150+i*16))
+  assert.ok(d.load<.15 && d.load<pullLoad*.25,'Drive load should drop rapidly on GPS lift-off')
+})
+
+test('MotionMeter 1D IMU+GPS fusion and Drive corner-hold gear',()=>{
+  const m=new MotionMeter(false)
+  for(let i=0;i<10;i++)m.read({acceleration:{x:0,y:0,z:0}},1000+i*100)
+  assert.ok(m.zero,'MotionMeter should calibrate while still')
+  m.feedGps(36,5,2000,0)
+  assert.equal(m.fusedReady,true)
+  for(let i=1;i<=30;i++)m.read({acceleration:{x:0,y:0,z:-3.5}},2000+i*16)
+  assert.ok(m.fusedSpeed>36 && m.fusedAccel>5,'IMU forward accel should advance fusedSpeed and fusedAccel between GPS fixes')
+  m.feedGps(40,5,2500,0)
+  const peakAccel=m.fusedAccel
+  let minJerk=0
+  for(let i=1;i<=10;i++){
+    m.read({acceleration:{x:0,y:0,z:2.5}},2500+i*16)
+    minJerk=Math.min(minJerk,m.jerk)
+  }
+  assert.ok(m.fusedAccel<peakAccel && minJerk<-1.5,'abrupt braking/lift should drop fusedAccel and produce negative jerk')
+
+  const d=new Drive(0)
+  for(let i=0;i<130;i++)d.step(1/60,1,false,false)
+  const gearInCorner=d.gear
+  for(let i=0;i<60;i++)d.step(1/60,0,false,false,d.speed,0,{latG:.42,turnRate:18})
+  assert.equal(d.cornerHold,true,'high lateral G / turn rate should engage cornerHold')
+  assert.equal(d.gear,gearInCorner,'cornerHold should prevent mid-corner upshift on lift')
+  for(let i=0;i<60;i++)d.step(1/60,0,false,false,d.speed,0,{latG:0,turnRate:0})
+  assert.equal(d.cornerHold,false,'straightening out should release cornerHold')
+})
+
+test('TrackSession computes GPS altitude grade and Drive scales load on uphill vs flat/downhill',()=>{
+  const s=new TrackSession(),sensor=new SpeedSensor()
+  const send=(t,lat,alt,speed=15)=>{
+    const coords={latitude:lat,longitude:-66,altitude:alt,altitudeAccuracy:8,speed,accuracy:4,heading:0}
+    assert.ok(sensor.accept({timestamp:t,coords}))
+    s.fix(sensor,coords)
+  }
+  send(1000,18.0000,100)
+  send(3500,18.0004,104)
+  assert.ok(s.grade>.05 && s.gps.grade>.05,`uphill 4m over ~44m should yield positive grade (got ${s.grade})`)
+
+  const measureLoad=grade=>{
+    const d=new Drive(0)
+    for(let i=0;i<120;i++)d.step(1/60,false,false,false,60,0,{grade})
+    return d.load
+  }
+  const uphill=measureLoad(.08),flat=measureLoad(0),downhill=measureLoad(-.06)
+  assert.ok(uphill>flat && flat>=downhill,`uphill load (${uphill}) should exceed flat (${flat}) and downhill (${downhill})`)
 })

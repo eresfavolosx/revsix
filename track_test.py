@@ -17,6 +17,22 @@ with sync_playwright() as pw:
         page.goto(sys.argv[1])
         click=page.click
         click('#trackButton')
+        if width==390:
+            click('#manual')
+            overlap=page.evaluate("""()=>{
+              const rect=sel=>document.querySelector(sel).getBoundingClientRect()
+              const overlaps=(a,b)=>!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1)
+              const up=rect('#up'),down=rect('#down'),unit=rect('#unit'),gear=rect('#gearBox'),meters=rect('#meters')
+              return {
+                upMin:Math.min(up.width,up.height),
+                downMin:Math.min(down.width,down.height),
+                upHit:overlaps(up,unit)||overlaps(up,gear)||overlaps(up,meters),
+                downHit:overlaps(down,unit)||overlaps(down,gear)||overlaps(down,meters),
+              }
+            }""")
+            assert overlap['upMin']>=44 and overlap['downMin']>=44,overlap
+            assert not overlap['upHit'] and not overlap['downHit'],overlap
+            click('#auto')
         click('#start')
         page.wait_for_selector('.on')
         page.keyboard.down('ArrowUp')
@@ -51,6 +67,8 @@ with sync_playwright() as pw:
         }""")
         page.wait_for_timeout(700)
         assert 'GPS estimate' in page.inner_text('#meterSource')
+        assert page.is_visible('#gpsNotice') and page.get_attribute('#gpsNotice','data-state') in ('live','estimated')
+        assert not page.is_hidden('#imuBadge')
         assert '0.41 / 0.14' in page.inner_text('#gNow')
         assert '4°/s' in page.inner_text('#gSide')
         assert page.text_content('#lapLabel')=='Lap 1',page.text_content('#lapLabel')

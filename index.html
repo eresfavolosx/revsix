@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0a0b0d">
 <title>Tesla Gas · Engine simulator</title>
 <link rel="icon" href="icon.svg">
@@ -19,26 +20,29 @@
 <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-7v10m4-14v18m4-15v12m4-10v8m4-6v4"/></symbol>
 <symbol id="stop" viewBox="0 0 24 24"><path d="M4 5q-6 7 0 14m16-14q6 7 0 14M12 8v5m0 3v.1"/><circle cx="12" cy="12" r="7.4"/></symbol>
 <symbol id="accel" viewBox="0 0 24 24"><path d="m6 12 6-6 6 6M6 18l6-6 6 6"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.5 12H2M22 12h-2.5M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></symbol>
 </svg>
 <div class="shell">
 <header>
 <div class="brand"><i></i>Tesla Gas</div>
-<nav aria-label="Driving mode"><button id="test" aria-pressed="true"><svg><use href="#dial"/></svg>Test drive</button><button id="road" aria-pressed="false"><svg><use href="#gps"/></svg>GPS drive</button></nav>
-<div class="tools"><button id="mute" aria-label="Mute sound"><svg><use href="#speaker"/></svg></button>
-<input type="range" id="volume" value="35" aria-label="Engine volume" min="0" max="100">
-<button id="help" aria-label="How to use"><svg><use href="#info"/></svg></button>
-<button id="expand" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg></button></div>
+<nav aria-label="Driving mode"><button id="test" type="button" aria-pressed="true"><svg aria-hidden="true" focusable="false"><use href="#dial"/></svg>Test drive</button><button id="road" type="button" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#gps"/></svg>GPS drive</button></nav>
+<div class="tools"><button id="mute" type="button" aria-label="Mute sound" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#speaker"/></svg></button>
+<input type="range" id="volume" value="35" aria-label="Engine volume" aria-valuetext="35%" min="0" max="100">
+<button id="themeToggle" type="button" aria-label="Switch to light theme" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#sun"/></svg></button>
+<button id="help" type="button" aria-label="How to use" aria-haspopup="dialog"><svg aria-hidden="true" focusable="false"><use href="#info"/></svg></button>
+<button id="expand" type="button" aria-label="Enter fullscreen" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#full"/></svg></button></div>
 </header>
 <main>
 <section id="meters" hidden aria-label="Drive telemetry">
-<div class="meterHead"><button id="garageBack">‹ Garage</button><strong id="meterSource">Simulated</strong><button id="configure">Setup</button></div>
+<div class="meterHead"><button id="garageBack" type="button">‹ Garage</button><div class="meterTitle"><strong id="meterSource" aria-live="polite">Simulated</strong><small id="meterCar">Porsche 911 Carrera GTS</small></div><button id="configure" type="button" aria-haspopup="dialog">Setup</button></div>
 <div id="shiftBand" aria-label="Simulated RPM shift lights"><small id="shiftText">SIM RPM</small><div id="lamps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div class="meterBody">
-<svg viewBox="-124 -124 248 248" role="img" aria-label="Acceleration above, braking below, cornering left and right">
-<circle r="100" fill="#141619" stroke="#585c63"/>
-<g fill="none" stroke="#393c42"><circle r="75"/><circle r="50"/><circle r="25"/><path d="M-100 0H100M0 -100V100"/></g>
-<g text-anchor="middle" fill="#afb3ba" font-size="10"><text y="-108">ACCEL</text><text y="116">BRAKE</text><text x="-112" y="4">L</text><text x="112" y="4">R</text><text x="13" y="-39">0.5</text><text x="13" y="-88">1G</text></g>
-<polyline id="gTrail" stroke="#ff7968" stroke-opacity=".65" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<svg class="gScope" viewBox="-124 -124 248 248" role="img" aria-label="Acceleration above, braking below, cornering left and right">
+<circle class="gFace" r="100"/>
+<g class="gGrid" fill="none"><circle r="75"/><circle r="50"/><circle r="25"/><path d="M-100 0H100M0 -100V100"/></g>
+<g class="gLabels" text-anchor="middle" font-size="10"><text y="-108">ACCEL</text><text y="116">BRAKE</text><text x="-112" y="4">L</text><text x="112" y="4">R</text><text x="13" y="-39">0.5</text><text x="13" y="-88">1G</text></g>
+<polyline id="gTrail" stroke="#ff7968" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linejoin="round"/>
 <circle id="gDot" r="6" fill="#ff4739" stroke="#fff" stroke-width="1.5" visibility="hidden"/>
 </svg>
 <div class="meterStats">
@@ -49,64 +53,69 @@
 </div></div>
 <div class="balance"><small>Brake</small><div><i id="brakeBar"></i><i id="powerBar"></i></div><small>Accel</small></div>
 <div class="lapRow"><div><small>Distance</small><b id="tripLength">—</b></div><div><small id="lapLabel">Session</small><b id="lapTime">0:00.0</b></div><div><small>Last / best</small><b id="bestLap">— / —</b></div></div>
-<div id="meterNote">Test drive only simulates forward G.</div>
+<div id="meterNote" aria-live="polite">Test drive only simulates forward G.</div>
 </section>
 <section id="carsPanel" class="garage" aria-label="Engine selection">
-<div class="identity"><button id="trackButton" aria-label="G-meter and track gauges">G-meter</button><button id="browse">All cars <span id="count">01 / 06</span>⌄</button>
+<div class="identity">
+<div class="identityTop">
 <div class="make" id="make">Porsche</div>
+<div class="identityActions"><button id="trackButton" type="button" aria-label="G-meter and track gauges">G-meter</button><button id="browse" type="button" aria-haspopup="dialog">All cars <span id="count">01 / 06</span>⌄</button></div>
+</div>
 <h1 id="model">911 Carrera GTS</h1>
 <div class="spec"><span id="spec">3.0 L · Fi Exhaust</span><b></b><span id="trans">8-speed PDK</span><b></b><span id="limit">7,500 rpm</span></div>
 </div>
 <div class="studio"><div id="car" class="car" role="img" aria-label="Red Porsche 911 Carrera GTS"></div></div>
 <div class="models" aria-label="Sound profiles">
-<button></button><button></button><button></button><button></button><button></button><button></button>
+<button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button>
 </div>
 </section>
 <section class="cluster" aria-label="Instrument cluster">
 <div class="instrument">
 <svg id="tach" viewBox="0 0 440 385" aria-label="Tachometer" role="img">
 <defs>
-<linearGradient id="rim" x2="0" y2="1"><stop stop-color="#64676b"/><stop offset=".5" stop-color="#232629"/><stop offset="1" stop-color="#101114"/></linearGradient>
-<radialGradient id="face"><stop stop-color="#101114"/><stop offset="1" stop-color="#191b1e"/></radialGradient>
+<linearGradient id="rim" x2="0" y2="1"><stop stop-color="var(--rim-top)"/><stop offset=".5" stop-color="var(--rim-mid)"/><stop offset="1" stop-color="var(--rim-bot)"/></linearGradient>
+<radialGradient id="face"><stop stop-color="var(--face-in)"/><stop offset="1" stop-color="var(--face-out)"/></radialGradient>
 </defs>
 <path id="bezel" stroke="url(#rim)" stroke-width="2" fill="url(#face)"/>
 <g id="scale"></g>
-<path id="live" stroke="#ff4839" stroke-width="8" fill="none"/>
-<g id="needle"><path d="M218 22h4l3 33-5 11-5-11Z" fill="#ff493b"/></g>
+<path id="live" stroke="var(--accent)" stroke-width="8" fill="none"/>
+<g id="needle"><path d="M218 22h4l3 33-5 11-5-11Z" fill="var(--accent)"/></g>
 </svg>
 <div class="readout"><div class="status" id="status">Engine off</div><strong id="rpm">0</strong><small>RPM</small></div>
-<div class="metrics"><button id="down" aria-label="Downshift" hidden>−</button><button id="up" aria-label="Upshift" hidden>+</button><button id="unit" aria-label="Switch speed units"><strong id="speed">0</strong><small id="units">MPH</small></button><div><strong id="gear">N</strong><small>Gear</small></div></div>
+<div class="metrics"><button id="down" type="button" aria-label="Downshift" hidden>−</button><button id="up" type="button" aria-label="Upshift" hidden>+</button><button id="unit" type="button" aria-label="0 MPH, switch speed units"><strong id="speed">0</strong><small id="units">MPH</small></button><div class="gearBox" id="gearBox"><strong id="gear">N</strong><small>Gear</small></div></div>
 </div>
-<div class="tune"><div><button id="auto" aria-pressed="true">Auto</button><button id="manual" aria-pressed="false">Manual</button></div>
-<button id="pops" aria-label="Cycle pops and crackles">Crackle <span>Sport</span></button></div>
+<div class="loadMeter" id="loadMeter" aria-hidden="true"><div class="loadTrack"><i id="loadFill"></i></div><span id="loadState">OFF</span></div>
+<div class="tune"><div><button id="auto" type="button" aria-pressed="true">Auto</button><button id="manual" type="button" aria-pressed="false">Manual</button></div>
+<button id="pops" type="button" aria-label="Crackle: Sport. Tap to cycle">Crackle <span>Sport</span></button></div>
 </section>
 </main>
 <div class="tray">
 <div class="soundbar">
 <div role="group" aria-label="Sound perspective" class="mix">
-<button id="exhaust" aria-pressed="true">Exhaust</button>
-<button id="cabin" aria-pressed="false">Cabin</button>
+<button id="exhaust" type="button" aria-pressed="true">Exhaust</button>
+<button id="cabin" type="button" aria-pressed="false">Cabin</button>
 </div>
-<button id="listen">▶ Play recording</button>
+<button id="listen" type="button">▶ Play recording</button>
+<button id="muteWarn" type="button" hidden>Sound muted · Tap to unmute</button>
 </div>
-<div class="hint" role="status" id="hint">Start the engine, then hold Gas to accelerate.</div>
+<div class="hint" id="hint">Start the engine, then hold Gas to accelerate.</div>
 <div class="controls">
-<button id="start"><svg><use href="#power"/></svg><span>Start engine</span></button>
-<button id="rev" disabled><svg><use href="#wave"/></svg>Rev</button>
-<button id="brake" disabled><svg><use href="#stop"/></svg>Brake</button>
-<button id="gas" disabled><svg><use href="#accel"/></svg>Gas</button>
-<div id="gpsNotice" hidden><svg><use href="#gps"/></svg><span>Waiting for GPS</span></div>
+<button id="start" type="button"><svg aria-hidden="true" focusable="false"><use href="#power"/></svg><span>Start engine</span></button>
+<button id="rev" type="button" disabled><svg aria-hidden="true" focusable="false"><use href="#wave"/></svg>Rev</button>
+<button id="brake" type="button" disabled><svg aria-hidden="true" focusable="false"><use href="#stop"/></svg>Brake</button>
+<button id="gas" type="button" disabled><i id="gasMeter" aria-hidden="true"></i><svg aria-hidden="true" focusable="false"><use href="#accel"/></svg><span>Gas</span></button>
+<div id="gpsNotice" hidden role="status" aria-live="polite" data-state="off"><i class="gpsDot" aria-hidden="true"></i><svg aria-hidden="true" focusable="false"><use href="#gps"/></svg><span class="gpsLabel">Waiting for GPS</span><small id="gpsMeta"></small><b id="imuBadge" hidden>IMU</b></div>
 </div>
 </div>
 </div>
-<dialog id="catalog"><form method="dialog"><button aria-label="Close garage">×</button></form><h2>Garage</h2><div id="grid"></div><button class="import" id="myCar" hidden></button>
-<button class="import" id="create">+ Create my sound</button>
+<dialog id="catalog" aria-labelledby="catalogTitle"><form method="dialog"><button aria-label="Close garage">×</button></form><h2 id="catalogTitle">Garage</h2><div id="grid"></div><button class="import" type="button" id="myCar" hidden></button>
+<button class="import" type="button" id="create">+ Create my sound</button>
 <p id="park" hidden>Stop the engine to import a recording.</p>
 </dialog>
-<dialog id="studio">
+<dialog id="studio" aria-labelledby="studioTitle">
 <form method="dialog"><button aria-label="Close sound studio">×</button></form>
 <small>Sound studio · Beta</small>
-<h2>Create my sound</h2>
+<h2 id="studioTitle">Create my sound</h2>
 <p>Choose a smooth, rising rev or a single gear pull. Trim out speech, shifts and silence. Use 2–20 seconds of audio, up to 12 MB per file.</p>
 <form id="builder">
 <label>Car name<input id="nickname" maxlength="20" value="My car" required></label>
@@ -125,27 +134,38 @@
 <p>Files stay on this device. One custom slot per tab, cleared on reload. A new sound replaces your previous one. Use recordings you have permission to use.</p>
 <p id="feedback" role="status"></p>
 <button class="import" id="generate">Generate and select</button>
+<div class="studioActions">
 <button class="import secondary" type="button" id="demo">Try a recorded GTS pull</button>
+<button class="import secondary" type="button" id="resetStudio">Reset form</button>
+</div>
 </form>
 </dialog>
-<dialog id="trackOptions">
+<dialog id="trackOptions" aria-labelledby="trackOptionsTitle">
 <form method="dialog"><button aria-label="Close meter setup">×</button></form>
-<h2>G-meter setup</h2>
+<h2 id="trackOptionsTitle">G-meter setup</h2>
 <p>Set up while parked. GPS drive estimates G from changes in speed and heading. A dash means a reading is unavailable. Peaks reset on each start. Test drive simulates forward G only.</p>
 <h3>Device motion</h3>
-<p>Secure a phone in portrait with the screen facing you, or flat with its top pointing forward. Keep it still during calibration. Recalibrate if moved.</p>
-<select id="mount" aria-label="Phone position"><option value="upright">Upright · portrait</option><option value="flat">Flat · screen up</option></select>
-<button class="import" id="motionOn">Enable and calibrate</button>
-<button class="import secondary" id="motionOff" hidden>Use GPS only</button>
+<p>Secure a phone in portrait with the screen facing you, landscape on a dash mount, or flat with its top pointing forward. Keep it still during calibration. Recalibrate if moved.</p>
+<select id="mount" aria-label="Phone position"><option value="upright">Upright · portrait</option><option value="landscape">Landscape · dash mount</option><option value="flat">Flat · screen up</option></select>
+<div id="calProgress" class="calProgress" hidden aria-hidden="true"><i id="calFill"></i></div>
+<button class="import" type="button" id="motionOn">Enable and calibrate</button>
+<button class="import secondary" type="button" id="motionOff" hidden>Use GPS only</button>
 <p role="status" id="motionMsg">Optional. Requires browser motion access.</p>
 <h3>Closed-course lap timer</h3>
 <p>Enable before starting GPS drive. The first accurate moving fix above 18 km/h sets a virtual line. Cross it in the same direction to log a lap. Signal gaps invalidate the current lap. Turn rate uses GPS course changes in degrees per second. Positive values mean right turns or forward acceleration. Stop the engine to change settings.</p>
-<button class="import secondary" id="timing" aria-pressed="false">Lap timer · Off</button>
-<p>Estimates only. No Tesla vehicle data or controls. Motion and GPS readings stay in this tab.</p>
+<button class="import secondary" type="button" id="timing" aria-pressed="false">Lap timer · Off</button>
+<h3>External telemetry (optional)</h3>
+<p>Connect a local CAN/OBD or Tesla Fleet Telemetry WebSocket bridge ("wss://") for true pedal, speed and gear signals.</p>
+<div class="bridgeRow">
+<input id="bridgeUrl" type="url" placeholder="wss://localhost:8765/telemetry" aria-label="Telemetry WebSocket URL">
+<button class="import secondary" type="button" id="bridgeToggle">Connect</button>
+</div>
+<p role="status" id="bridgeMsg">Off. Runs locally when connected.</p>
+<p>Estimates only. No Tesla vehicle data or controls unless you connect your own bridge. Motion and GPS readings stay in this tab.</p>
 </dialog>
-<dialog id="guide">
+<dialog id="guide" aria-labelledby="guideTitle">
 <form method="dialog"><button aria-label="Close">×</button></form>
-<h2>Tesla Gas</h2>
+<h2 id="guideTitle">Tesla Gas</h2>
 <p>Set up while parked. Keep the volume low enough to hear traffic, sirens and vehicle alerts. Keep your attention on the road.</p>
 <h3>Exhaust or Cabin</h3>
 <p>Exhaust plays the recorded layers directly. Cabin adds reflections and softens the high frequencies. Play recording gives you an original-speed excerpt. Driving adjusts the sound to follow RPM.</p>
@@ -154,9 +174,9 @@
 <span id="route" role="status">Start audio to check the output</span></div>
 <p>Rear uses the surround pair when available. On stereo, Exhaust stays direct and Cabin uses virtual rear positioning. For physical rear focus while parked, open Media Player settings in your Model Y and move Balance toward the rear seats. This affects other media too.</p>
 <h3>Exhaust recordings</h3><p>Choose the Carrera GTS or Turbo S with Fi Exhaust, the R32 with an HKS Super Drager, the Shelby GT500, the Lexus LFA, or the Ferrari FF. Start engine plays one recorded ignition and blends into idle. The GTS uses a 992 Carrera 4 GTS cold start. The LFA uses its own V10 start. Custom sounds use a Lamborghini Gallardo start. Tap Play recording for an original-speed excerpt. Hold Rev while stopped to hear the recorded throttle attack blend into simulated RPM. Microphone placement is unconfirmed.</p>
-<h3>Test drive</h3><p>Start the engine and hold Gas (↑) or Brake (↓). Release to coast. Hold Rev (space) at a standstill. Tap the speed to switch units.</p>
-<h3>Gearbox &amp; exhaust</h3><p>Choose Manual for the − and + paddles or use the left and right arrow keys. Downshifts that would exceed the redline are blocked. Switch back to Auto for hands-free driving. Tap Crackle to cycle through Off, Sport and Race. Sport starts on. Accelerate hard through the midrange for a short pop or lift above 2,500 RPM for a burble. Loaded shifts and downshift blips work with Crackle off. Sport and Race add a short Porsche crackle on loaded upshifts and a longer cluster after rev-matched downshifts. Race adds a sharp Turbo S blast at the upshift and a delayed burst on downshifts. Gentle cruising can stay quiet.</p>
-<h3>GPS drive</h3><p>Choose GPS drive and start the engine. Allow precise location when prompted. Your browser estimates speed locally and sends no coordinates to this app’s server. After parking, stop the engine to see a GPS summary. If there are no fresh fixes, try the same page on a phone with precise location enabled.</p>
+<h3>Test drive</h3><p>Start the engine and hold Gas (↑) or Brake (↓). Drag vertically on Gas to modulate light or full throttle. Release to coast. Hold Rev (space) at a standstill. Tap the speed to switch units.</p>
+<h3>Gearbox &amp; exhaust</h3><p>Choose Manual for the − and + paddles, left and right arrow keys, or steering-wheel track controls. Downshifts that would exceed the redline are blocked. Switch back to Auto for hands-free driving. Tap Crackle to cycle through Off, Sport and Race. Sport starts on. Accelerate hard through the midrange for a short pop or lift quickly above 2,500 RPM for a burble. Loaded shifts and downshift blips work with Crackle off. Sport and Race add a short Porsche crackle on loaded upshifts and a longer cluster after rev-matched downshifts. Race adds a sharp Turbo S blast at the upshift and a delayed burst on downshifts. Gentle cruising stays smooth and quiet.</p>
+<h3>GPS drive</h3><p>Choose GPS drive and start the engine. Allow precise location when prompted. Your browser estimates speed locally and sends no coordinates to this app's server. After parking, stop the engine to see a GPS summary. If there are no fresh fixes, try the same page on a phone with precise location enabled.</p>
 <p>Keep the page open in the foreground. If your car browser limits audio or GPS, try your phone over Bluetooth. This app plays through media audio only and does not connect to vehicle controls.</p>
 <p class="fine">Independent open-source simulator. Recorded engine audio follows simulated RPM. Reference years and exhausts vary. Illustrations are AI-generated. Shift crackles include shared Porsche GTS and Turbo S recordings by ARMYTRIX OFFICIAL SECOND CHANNEL (CC BY 3.0). See the <a href="https://github.com/eresfavolosx/revsix/blob/main/SOUND.md" target="_blank" rel="noopener noreferrer">audio credits and licenses</a>. Unaffiliated with any automaker. Simulated gauges are for entertainment only.</p>
 </dialog>

@@ -1,10 +1,16 @@
 // Offline, guided order tracking for a four-stroke engine in a single gear.
 // Estimate small deviations from an RPM ramp using two harmonic bands.
 // This is deliberately constrained to avoid jumping to another engine order.
-function buildVoice(rate, clips, cylinders, low, high, idle, limit){
+function validateVoiceParams(cylinders, low, high, idle, limit){
   if(!(idle>=500&&idle<=1800&&low>=idle&&high-low>=800&&high<=limit&&limit<=12000))
-    throw Error('Start at or above idle and end at least 800 RPM higher, within redline.')
-  if(![3,4,5,6,8,10,12].includes(cylinders))throw Error('Select a cylinder count.')
+    return 'Start at or above idle and end at least 800 RPM higher, within redline.'
+  if(![3,4,5,6,8,10,12].includes(cylinders))
+    return 'Select a cylinder count.'
+  return ''
+}
+function buildVoice(rate, clips, cylinders, low, high, idle, limit){
+  const paramError=validateVoiceParams(cylinders, low, high, idle, limit)
+  if(paramError)throw Error(paramError)
   const chunks=[],layers=[],runs=[]
   let size=0
   function pack(x){

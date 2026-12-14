@@ -26,6 +26,10 @@ Play recording preserves source timing. The excerpts are trimmed, converted to m
 
 Rev begins at the original playback rate. Driving blends clips from the same car using distinct cruise, power and overrun maps. The 57 cuts come from seven demonstrations. Some cuts overlap. Most cars have one source recording, so the maps approximate load from the available sound. The original demonstrations have no synchronized engine telemetry. Play recording is the closest in-app reference to the original.
 
+## Audio 22
+
+Cruise, power and coast lane transitions now use smoothstep curves with a 0.18–0.32 pure-cruise plateau and equal-power sine weighting (`sin(w * PI / 2)`), eliminating abrupt onset at light throttle. Post-trim load gain spans roughly 8–9 dB from idle/coast to full throttle with asymmetric attack/release slews while keeping constant-load RPM sweeps within 4 dB. A load-dependent two-pole state-variable low-pass filter and low-mid exhaust chest resonance (`115–170 Hz`) run in both Exhaust and Cabin modes, paired with a nonlinear presence curve and a throttle-gated front intake induction band (`320–1270 Hz`) that stays dry and centred in Cabin mode. Overrun pops and turbo releases gate on rapid lift rate and exhaust heat when supplied, light upshifts add a brief clutch-overlap load dip without firing crackles, downshift rev-matches use an asymmetric 240 ms blip envelope, and Cabin mode adds subtle closed-throttle coast flutter and speed-coupled transmission hum.
+
 ## Audio 21
 
 Only custom cars retain the Gallardo fallback. For the GTS and LFA the engine catch and idle use the same microphone take. The 992 Carrera 4 GTS is a related variant. Its recording has a more enclosed sound than the Fi Exhaust driving clips. The edit skips cabin noises with a correlation-aligned 180 ms splice to later idle. The LFA continues uninterrupted. Both takes are trimmed, filtered, equalized and level adjusted. The measured cold idle sound is mapped to the simulated idle speed.

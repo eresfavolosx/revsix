@@ -33,6 +33,19 @@ with sync_playwright() as pw:
         assert page.evaluate('document.body.scrollWidth')<=width
         assert page.get_attribute('#exhaust','aria-pressed')=='true'
         assert 'Sport' in page.inner_text('#pops')
+        if width==390:
+            # Verify mobile touch targets meet >= 44px minimum and Day/Night theme toggle works cleanly.
+            targets=page.evaluate("""()=>['#start','#rev','#brake','#gas','#themeToggle','#trackButton','#browse','#auto','#manual','#pops','#exhaust','#cabin','#listen'].map(sel=>{
+              const r=document.querySelector(sel).getBoundingClientRect()
+              return [sel,Math.round(r.width),Math.round(r.height)]
+            })""")
+            for sel,tw,th in targets:
+                assert tw>=44 and th>=44,f'Touch target too small: {sel} ({tw}x{th})'
+            page.click('#themeToggle')
+            assert page.evaluate("document.documentElement.dataset.theme") in ('light','dark')
+            assert page.get_attribute('#themeToggle','aria-pressed') in ('true','false')
+            page.click('#themeToggle')
+            assert page.evaluate("localStorage.getItem('otd-theme')") is None
         page.click('#listen')
         wait_for(page, "document.querySelector('#listen').textContent.includes('Stop recording')")
         page.click('#listen')
@@ -91,9 +104,12 @@ with sync_playwright() as pw:
         page.wait_for_timeout(1200)
         assert 37<=int(page.inner_text('#speed'))<=41
         assert 'Estimated' in page.inner_text('#gpsNotice')
+        assert page.get_attribute('#gpsNotice','data-state')=='estimated'
         page.evaluate("watchTest.ok({coords:{speed:20,accuracy:4},timestamp:Date.now()})")
         page.wait_for_timeout(1300)
         assert 65<=int(page.inner_text('#speed'))<=73
+        assert page.get_attribute('#gpsNotice','data-state')=='live'
+        assert '±' in page.inner_text('#gpsMeta')
         if width==1366:
             wait_for(page, "!!window.retryGPS",timeout=8000)
             wait_for(page, "document.querySelector('#gpsNotice').innerText.includes('Retrying')",timeout=8000)

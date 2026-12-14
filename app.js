@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id)
 const models=[...document.querySelectorAll('.models button')]
 const fmt=n=>Math.round(n).toLocaleString('en-US')
 const save=(key,v)=>{try{localStorage.setItem('otd-'+key,v)}catch{}}
+const del=key=>{try{localStorage.removeItem('otd-'+key)}catch{}}
 const get=key=>{try{return localStorage.getItem('otd-'+key)}catch{return null}}
 const pedals=['gas','brake','rev']
 const points=new Map(), keys=new Set()
@@ -15,20 +16,72 @@ let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=21'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
+
+// Theme management (Day / Night / System)
+const lightQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: light)'):{matches:false}
+const reducedMotionQuery=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false}
+const colorMeta=document.querySelector('meta[name="color-scheme"]')
+const themeColorMeta=document.querySelector('meta[name="theme-color"]')
+function effectiveTheme(){
+  const stored=get('theme')
+  if(stored==='light'||stored==='dark')return stored
+  return lightQuery.matches?'light':'dark'
+}
+function applyTheme(){
+  const stored=get('theme')
+  const activeTheme=effectiveTheme()
+  if(stored==='light'||stored==='dark'){
+    document.documentElement.dataset.theme=stored
+    if(colorMeta)colorMeta.content=stored
+  }else{
+    delete document.documentElement.dataset.theme
+    if(colorMeta)colorMeta.content='light dark'
+  }
+  if(themeColorMeta)themeColorMeta.content=activeTheme==='light'?'#f2f3f6':'#0a0b0d'
+  const btn=$('themeToggle')
+  if(btn){
+    const next=activeTheme==='light'?'dark':'light'
+    btn.querySelector('use').setAttribute('href',activeTheme==='light'?'#moon':'#sun')
+    btn.setAttribute('aria-label','Switch to '+next+' theme')
+    btn.setAttribute('aria-pressed',stored==='light'||stored==='dark')
+  }
+}
+if($('themeToggle')){
+  $('themeToggle').onclick=()=>{
+    const target=effectiveTheme()==='light'?'dark':'light'
+    const sys=lightQuery.matches?'light':'dark'
+    if(target===sys)del('theme')
+    else save('theme',target)
+    applyTheme()
+  }
+}
+lightQuery.addEventListener?.('change',applyTheme)
+window.addEventListener('storage',e=>{if(e.key==='otd-theme')applyTheme()})
+applyTheme()
+
+// Volume & mute warning
 const volume=$('volume')
 volume.value=get('volume')??35
+function updateMuteWarn(){
+  const warn=$('muteWarn')
+  if(warn)warn.hidden=!(running&&Number(volume.value)===0)
+}
 function loudness(){
   const level=Number(volume.value)
   if(level) restore=level
   volume.style.setProperty('--vol',level+'%')
+  volume.setAttribute('aria-valuetext',level+'%')
   $('mute').querySelector('use').setAttribute('href',level?'#speaker':'#silent')
   $('mute').setAttribute('aria-label',level?'Mute sound':'Unmute sound')
+  $('mute').setAttribute('aria-pressed',!level)
   if(previewGain)previewGain.gain.setTargetAtTime(level/100,ctx.currentTime,.02)
   if(master) master.gain.setTargetAtTime(running?level/100:0,ctx.currentTime,.022)
   save('volume',level)
+  updateMuteWarn()
 }
 volume.oninput=loudness
 $('mute').onclick=()=>{volume.value=+volume.value?0:restore;loudness()}
+if($('muteWarn'))$('muteWarn').onclick=()=>{volume.value=restore||35;loudness()}
 loudness()
 
 // Use the Web Audio speaker order for quad and 5.1. A stereo destination
@@ -92,13 +145,13 @@ function exhaustOutput(context,channels=context.destination.maxChannelCount){
   rear.connect(destination)
   function selectRear(enabled,initial=false,allowVirtual=true){
     if(!allowVirtual&&route==='Stereo · virtual rear')enabled=false
-    const active=enabled&&route!=='Stereo only'
+    const activeRoute=enabled&&route!=='Stereo only'
     function set(gain,value){
       if(initial)gain.value=value
       else gain.setTargetAtTime(value,context.currentTime,.015)
     }
-    set(direct.gain,active?0:1)
-    set(rear.gain,active?1:0)
+    set(direct.gain,activeRoute?0:1)
+    set(rear.gain,activeRoute?1:0)
     return enabled?route:'Direct stereo'
   }
   return {input,selectRear}
@@ -121,6 +174,52 @@ $('exhaust').onclick=()=>chooseMix(false)
 $('cabin').onclick=()=>chooseMix(true)
 setPlacement(true)
 placement.onchange=()=>{save('placement',placement.value);setPlacement(false)}
+
+// Silent audio anchor + Media Session for steering-wheel scroll-wheel shifting
+let silentAudio=null
+function ensureMediaSession(){
+  if(!('mediaSession' in navigator))return
+  try{
+    if(!silentAudio&&typeof URL!=='undefined'&&URL.createObjectURL){
+      const wav=new Uint8Array(44+8000)
+      const view=new DataView(wav.buffer)
+      const str=(off,s)=>{for(let i=0;i<s.length;i++)wav[off+i]=s.charCodeAt(i)}
+      str(0,'RIFF');view.setUint32(4,36+8000,true);str(8,'WAVE');str(12,'fmt ')
+      view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true)
+      view.setUint32(24,8000,true);view.setUint32(28,8000,true);view.setUint16(32,1,true);view.setUint16(34,8,true)
+      str(36,'data');view.setUint32(40,8000,true);wav.fill(128,44)
+      silentAudio=new Audio(URL.createObjectURL(new Blob([wav],{type:'audio/wav'})))
+      silentAudio.loop=true
+      silentAudio.volume=0.001
+    }
+    silentAudio?.play?.().catch(()=>{})
+    updateMediaMetadata()
+    navigator.mediaSession.setActionHandler('nexttrack',()=>{
+      if(!running)return
+      if(!drive.manual){drive.manual=true;tuning()}
+      drive.shiftBy(1)
+    })
+    navigator.mediaSession.setActionHandler('previoustrack',()=>{
+      if(!running)return
+      if(!drive.manual){drive.manual=true;tuning()}
+      drive.shiftBy(-1)
+    })
+  }catch{}
+}
+function updateMediaMetadata(){
+  if(!('mediaSession' in navigator)||typeof MediaMetadata==='undefined')return
+  try{
+    const car=profiles[index]
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:car.make+' '+car.name,
+      artist:'Tesla Gas',
+      album:car.spec
+    })
+  }catch{}
+}
+function stopMediaSession(){
+  try{silentAudio?.pause?.()}catch{}
+}
 
 function stopPreview(){
   requestId++
@@ -178,44 +277,121 @@ async function prepareAudio(){
   sendBank(buffer)
   node.connect(master)
 }
+
 const polar=(angle,r)=>[220+r*Math.sin(angle*Math.PI/180),218-r*Math.cos(angle*Math.PI/180)]
 const arc=(r,end)=>'M'+polar(-126,r)+' A'+r+' '+r+' 0 '+(end>54?1:0)+' 1 '+polar(end,r)
-let maximum
+const liveArcLen=2*Math.PI*188*(252/360)
+let maximum=8000
 function scale(){
   const limit=profiles[index].limit
   maximum=Math.floor(limit/1000)*1000+1000
   $('bezel').setAttribute('d',arc(207,126))
-  let html='<path d="'+arc(188,126)+'" stroke="#383a3e" stroke-width="8" fill="none"/>'
+  $('live').setAttribute('d',arc(188,126))
+  $('live').setAttribute('stroke-dasharray',liveArcLen.toFixed(2))
+  $('live').setAttribute('stroke-dashoffset',liveArcLen.toFixed(2))
+  let html='<path d="'+arc(188,126)+'" stroke="var(--track)" stroke-width="8" fill="none"/>'
   for(let i=0;i<=maximum/100;i++){
     const angle=-126+i*25200/maximum
     const major=i%10===0, medium=i%5===0
-    const color=i*100>=limit?'#ff4539':major?'#f5f6f7':medium?'#b7babe':'#77797e'
+    const color=i*100>=limit?'var(--accent)':major?'var(--ink)':medium?'var(--ink-muted)':'var(--quiet)'
     const [x,y]=polar(angle,135)
     html+='<path stroke="'+color+'" stroke-width="'+(major?3:medium?2:1.25)+'" d="M'+polar(angle,180)+' L'+polar(angle,major?153:medium?162:171)+'"/>'
     if(major) html+='<text fill="'+color+'" x="'+x+'" y="'+y+'">'+i/10+'</text>'
   }
   const from=252*limit/maximum-126
-  $('scale').innerHTML=html+'<path d="M'+polar(from,188)+' A188 188 0 0 1 '+polar(126,188)+'" stroke="#ec382d" stroke-width="8" fill="none"/>'
+  $('scale').innerHTML=html+'<path d="M'+polar(from,188)+' A188 188 0 0 1 '+polar(126,188)+'" stroke="var(--accent)" stroke-width="8" fill="none"/>'
 }
+
+// Dirty-checked 60fps cluster renderer
+const uiCache={rpm:'',speed:'',units:'',gear:'',up:null,down:null,rev:null,unitAria:'',loadState:'',loadScale:-1,shiftCount:0,gasScale:-1}
+let shiftPulseTimer=0
 function render(){
-  const a=-126+252*drive.rpm/maximum
-  $('live').setAttribute('d',arc(188,a))
-  $('needle').setAttribute('transform','rotate('+a+' 220 218)')
-  $('rpm').textContent=fmt(Math.round(drive.rpm/10)*10)
-  $('speed').textContent=Math.round(drive.speed*(mph?.621371:1))
-  $('units').textContent=mph?'MPH':'KM/H'
-  $('gear').textContent=(!running || (drive.speed<1&&!drive.manual))?'N':drive.gear+1
-  $('up').disabled=!running||drive.gear>=profiles[index].gears.length-1
-  $('down').disabled=!running||drive.gear===0||drive.speed>profiles[index].gears[drive.gear-1]
+  const frac=Math.max(0,Math.min(1,drive.rpm/maximum))
+  const a=-126+252*frac
+  $('live').style.strokeDashoffset=(liveArcLen*(1-frac)).toFixed(2)
+  $('needle').style.transform='rotate('+a.toFixed(2)+'deg)'
+
+  const rpmText=fmt(Math.round(drive.rpm/10)*10)
+  if(uiCache.rpm!==rpmText){$('rpm').textContent=uiCache.rpm=rpmText}
+  const speedText=String(Math.round(drive.speed*(mph?.621371:1)))
+  if(uiCache.speed!==speedText){$('speed').textContent=uiCache.speed=speedText}
+  const unitsText=mph?'MPH':'KM/H'
+  if(uiCache.units!==unitsText){$('units').textContent=uiCache.units=unitsText}
+  const unitAria=speedText+' '+unitsText+', switch speed units'
+  if(uiCache.unitAria!==unitAria){$('unit').setAttribute('aria-label',uiCache.unitAria=unitAria)}
+
+  const gearText=(!running || (drive.speed<1&&!drive.manual))?'N':String(drive.gear+1)
+  if(uiCache.gear!==gearText){$('gear').textContent=uiCache.gear=gearText}
+  if(drive.shift!==uiCache.shiftCount){
+    uiCache.shiftCount=drive.shift
+    const box=$('gearBox')
+    if(box&&running&&!reducedMotionQuery.matches){
+      box.classList.add('shifted')
+      clearTimeout(shiftPulseTimer)
+      shiftPulseTimer=setTimeout(()=>box.classList.remove('shifted'),150)
+    }
+  }
+
+  const upDis=!running||drive.gear>=profiles[index].gears.length-1
+  if(uiCache.up!==upDis){$('up').disabled=uiCache.up=upDis}
+  const downDis=!running||drive.gear===0||drive.speed>profiles[index].gears[drive.gear-1]
+  if(uiCache.down!==downDis){$('down').disabled=uiCache.down=downDis}
   const moving=drive.speed>=1
-  $('rev').disabled=!running||moving
+  const revDis=!running||moving
+  if(uiCache.rev!==revDis){$('rev').disabled=uiCache.rev=revDis}
   if(moving) release('rev')
-  const stat=!running?'Engine off':moving?'In drive':active('rev')?'Revving':'Idling'
+
+  // Load / Coast / Limiter indicator
+  const loadEl=$('loadMeter')
+  if(loadEl){
+    const car=profiles[index]
+    const atLimit=running&&drive.rpm>=car.limit*.96
+    const coasting=running&&moving&&(drive.coasting||(drive.load<.16&&!active('gas')))
+    const lState=!running?'off':atLimit?'limit':coasting?'coast':drive.load>.18?'pull':'idle'
+    const lLabel=!running?'OFF':atLimit?'LIMIT':coasting?'COAST':drive.load>.18?Math.round(drive.load*100)+'%':'IDLE'
+    const lScale=running?Math.max(0,Math.min(1,atLimit?1:drive.load)):0
+    if(uiCache.loadState!==lState+lLabel){
+      uiCache.loadState=lState+lLabel
+      loadEl.dataset.state=lState
+      $('loadState').textContent=lLabel
+    }
+    const qScale=Math.round(lScale*100)/100
+    if(uiCache.loadScale!==qScale){
+      uiCache.loadScale=qScale
+      $('loadFill').style.transform='scaleX('+qScale+')'
+    }
+  }
+
+  const stat=starting?'Starting…':!running?'Engine off':moving?'In drive':active('rev')?'Revving':'Idling'
   if(state!==stat){
     $('status').textContent=state=stat
-    if(!road) $('hint').textContent=!running?'Start the engine, then hold Gas to accelerate.':moving?'Release Gas to coast or hold Brake to slow down.':'Hold Rev for a throttle blip or Gas to accelerate.'
+    if(!road&&!starting) $('hint').textContent=!running?'Start the engine, then hold Gas to accelerate.':moving?'Release Gas to coast or hold Brake to slow down.':'Hold Rev for a throttle blip or Gas to accelerate.'
   }
 }
+
+const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF']
+function picture(i){if(i===customIndex)return 'car waveform';if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+models.forEach((b,pos)=>{
+  const j=order[pos]
+  b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
+  b.onclick=()=>select(j)
+})
+order.forEach(i=>{
+  const profile=profiles[i]
+  const btn=document.createElement('button')
+  btn.type='button'
+  btn.innerHTML='<span class="'+picture(i)+'"></span><small>'+profile.make+'</small>'+profile.name
+  btn.onclick=()=>{select(i);$('catalog').close()}
+  $('grid').appendChild(btn)
+})
+
+function updatePopsLabel(){
+  const mode=index===customIndex?'Off':['Off','Sport','Race'][drive.crackle]
+  $('pops').querySelector('span').textContent=mode
+  $('pops').title=index===customIndex?'Crackle is unavailable for custom sounds':'Cycle exhaust crackle level'
+  $('pops').setAttribute('aria-label',index===customIndex?'Crackle: Off (unavailable for custom sound)':'Crackle: '+mode+'. Tap to cycle')
+}
+
 function select(i){
   stopPreview()
   const car=profiles[i]
@@ -223,17 +399,12 @@ function select(i){
   if(i!==customIndex)save('exhaustCar',i)
   $('myCar').setAttribute('aria-pressed',i===customIndex)
   $('pops').disabled=i===customIndex
-  $('pops').querySelector('span').textContent=i===customIndex?'Off':['Off','Sport','Race'][drive.crackle]
+  updatePopsLabel()
   drive.model=i
   drive.gear=Math.min(drive.gear,car.gears.length-1)
   $('make').textContent=car.make
   $('count').textContent=i===customIndex?'Custom':'0'+(order.indexOf(i)+1)+' / 0'+order.length
-  models.forEach((b,pos)=>{
-    const j=order[pos]
-    b.setAttribute('aria-pressed',i===j)
-    b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
-    b.onclick=()=>select(j)
-  })
+  models.forEach((b,pos)=>b.setAttribute('aria-pressed',i===order[pos]))
   Array.from($('grid').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===order[j]))
   $('model').textContent=car.name
   $('model').classList.toggle('long',car.name.length>12)
@@ -242,18 +413,12 @@ function select(i){
   $('limit').textContent=fmt(car.limit)+' rpm'
   $('car').className=picture(i)
   $('car').setAttribute('aria-label',car.make+' '+car.name)
+  if($('meterCar'))$('meterCar').textContent=car.make+' '+car.name
+  updateMediaMetadata()
   scale()
   render()
 }
-const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF']
-function picture(i){if(i===customIndex)return "car waveform";if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
-order.forEach(i=>{
-  const profile=profiles[i]
-  const btn=document.createElement('button')
-  btn.innerHTML='<span class="'+picture(i)+'"></span><small>'+profile.make+'</small>'+profile.name
-  btn.onclick=()=>{select(i);$('catalog').close()}
-  $('grid').appendChild(btn)
-})
+
 $('browse').onclick=()=>{releaseAll();$('create').disabled=running||starting
   $('park').hidden=!$('create').disabled
   $('catalog').showModal()}
@@ -261,7 +426,7 @@ function tuning(){
   $('manual').setAttribute('aria-pressed',drive.manual)
   $('auto').setAttribute('aria-pressed',!drive.manual)
   $('up').hidden=$('down').hidden=!drive.manual
-  $('pops').querySelector('span').textContent=index===customIndex?'Off':['Off','Sport','Race'][drive.crackle]
+  updatePopsLabel()
   save('overrun',drive.crackle)
   render()
 }
@@ -271,25 +436,75 @@ $('pops').onclick=()=>{drive.crackle=(drive.crackle+1)%3;tuning()}
 $('up').onclick=()=>{if(running)drive.shiftBy(1)}
 $('down').onclick=()=>{if(running)drive.shiftBy(-1)}
 $('unit').onclick=()=>{mph=!mph;save('unit',mph?'mi':'km');render()}
+
+// Progressive Gas pedal (vertical drag modulation + smooth ramp on hold)
+let gasLevel=0, gasDragPointer=null, gasStartY=0, gasDragging=false
+function paintGasMeter(){
+  const m=$('gasMeter')
+  if(!m)return
+  const s=active('gas')?Math.round(gasLevel*100)/100:0
+  if(uiCache.gasScale!==s){
+    uiCache.gasScale=s
+    m.style.transform='scaleY('+s+')'
+  }
+}
 function input(){
   for(const id of pedals) $(id).classList.toggle('pressed',active(id))
+  if(!active('gas')){gasLevel=0;gasDragPointer=null;gasDragging=false}
+  paintGasMeter()
 }
 function release(id){
   for(const [pointer,name] of points) if(name===id) points.delete(pointer)
   keys.delete(id)
   if($(id).classList.contains('pressed')) input()
 }
-function releaseAll(){points.clear();keys.clear();input()}
+function releaseAll(){points.clear();keys.clear();gasLevel=0;gasDragPointer=null;gasDragging=false;input()}
 for(const id of pedals){
   const btn=$(id)
   btn.oncontextmenu=e=>e.preventDefault()
   btn.onpointerdown=e=>{
     if(btn.disabled||e.button!==0)return
     btn.setPointerCapture(e.pointerId)
-    points.set(e.pointerId,id);input()
+    points.set(e.pointerId,id)
+    if(id==='gas'){
+      gasDragPointer=e.pointerId
+      gasStartY=e.clientY
+      gasDragging=false
+      gasLevel=.38
+    }
+    input()
   }
-  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>{points.delete(e.pointerId);input()}
+  if(id==='gas'){
+    btn.onpointermove=e=>{
+      if(e.pointerId!==gasDragPointer||!points.has(e.pointerId))return
+      if(!gasDragging&&Math.abs(e.clientY-gasStartY)>6)gasDragging=true
+      if(gasDragging){
+        const rect=btn.getBoundingClientRect()
+        const ratio=(rect.bottom-e.clientY)/Math.max(1,rect.height)
+        gasLevel=Math.max(.15,Math.min(1,ratio))
+        paintGasMeter()
+      }
+    }
+  }
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>{
+    if(e.pointerId===gasDragPointer){gasDragPointer=null;gasDragging=false}
+    points.delete(e.pointerId)
+    input()
+  }
+  btn.onkeydown=e=>{
+    if(e.key==='Enter'&&!btn.disabled&&!btn.hidden){
+      e.preventDefault()
+      if(!e.repeat){
+        if(id==='gas')gasLevel=1
+        keys.add(id);input()
+      }
+    }
+  }
+  btn.onkeyup=e=>{
+    if(e.key==='Enter'){keys.delete(id);input()}
+  }
 }
+
 const keyboard={ArrowUp:'gas',ArrowDown:'brake',Space:'rev'}
 window.onkeydown=e=>{
   if($('trackOptions').open||$('studio').open||$('guide').open||$('catalog').open||e.target===volume||e.altKey||e.metaKey||e.ctrlKey)return
@@ -298,30 +513,49 @@ window.onkeydown=e=>{
     if(!e.repeat)drive.shiftBy(e.code==='ArrowRight'?1:-1)
     return
   }
+  if(e.code==='Space'&&e.target&&e.target.closest&&e.target.closest('button,a,select,input,summary,textarea'))return
   const id=keyboard[e.code]
   if(!id || $(id).disabled || $(id).hidden)return
   e.preventDefault()
-  if(!e.repeat){keys.add(id);input()}
+  if(!e.repeat){
+    if(id==='gas')gasLevel=1
+    keys.add(id);input()
+  }
 }
-window.onkeyup=e=>{keys.delete(keyboard[e.code]);input()}
+window.onkeyup=e=>{
+  const id=keyboard[e.code]
+  if(id){keys.delete(id);input()}
+}
 window.onblur=releaseAll
+
 let retryTimer
 function stopGPS(){
   clearInterval(retryTimer)
   if(watch!==null) navigator.geolocation.clearWatch(watch)
   watch=null;sensor=new SpeedSensor();gpsError=''
 }
-function gpsText(text){$('gpsNotice').querySelector('span').textContent=text}
+function gpsText(text,noticeState,metaText){
+  const el=$('gpsNotice')
+  const label=el.querySelector('.gpsLabel')
+  if(label&&label.textContent!==text)label.textContent=text
+  if(noticeState&&el.dataset.state!==noticeState)el.dataset.state=noticeState
+  const meta=$('gpsMeta')
+  if(meta&&metaText!==undefined&&meta.textContent!==metaText)meta.textContent=metaText
+}
 function startGPS(){
   const current=sensor
-  gpsText('Waiting for GPS')
+  gpsText('Waiting for GPS','stale','')
   $('hint').textContent='Allow precise location. Speed is processed on this device.'
   if(!navigator.geolocation||!window.isSecureContext){gpsError='GPS needs HTTPS. Switch to Test drive.';return}
   let denied=false, pending=0
   function receive(pos){
     if(current!==sensor||denied)return
-    if(sensor.accept(pos,Date.now())){gpsError='';session.fix(sensor,pos.coords)}
-    else if(pos.coords.accuracy>65&&sensor.read(Date.now())===null)gpsError='Low GPS accuracy. Checking movement.'
+    const now=Date.now()
+    if(sensor.accept(pos,now)){
+      gpsError=''
+      session.fix(sensor,pos.coords)
+      motion?.feedGps?.(sensor.speed,sensor.accuracy,now,session.gps?.turn??0)
+    }else if(pos.coords.accuracy>65&&sensor.read(now)===null)gpsError='Low GPS accuracy. Checking movement.'
   }
   function failed(e){
     if(current!==sensor||denied)return
@@ -346,18 +580,31 @@ function startGPS(){
   retryTimer=setInterval(()=>{
     if(denied||current!==sensor)return
     const now=Date.now()
-    if(now-Math.max(started,sensor.seen)>12000){started=now;subscribe()}
+    if(now-Math.max(started,sensor.seen)>6000){started=now;subscribe()}
     if(denied||(pending&&now-pending<6000)||now-sensor.time<1500||!geo.getCurrentPosition)return
     pending=now
-    alternate=!alternate
+    const useLowAcc=now-sensor.time>4000?(alternate=!alternate):false
     try{
       geo.getCurrentPosition(pos=>{if(pending===now){pending=0;receive(pos)}},e=>{if(pending===now){pending=0;failed(e)}},
-        {...options,enableHighAccuracy:!alternate,timeout:3500})
+        {...options,enableHighAccuracy:!useLowAcc,timeout:3500})
     }catch{pending=0;failed({code:2})}
   },1000)
 }
+
+// Guard mode switching while actively moving (speed >= 1)
+let modeConfirmTarget=null, modeConfirmUntil=0
 function switchMode(next){
   if(next===road || starting)return
+  if(running && drive.speed>=1){
+    const now=Date.now()
+    if(modeConfirmTarget!==next || now>modeConfirmUntil){
+      modeConfirmTarget=next
+      modeConfirmUntil=now+2500
+      $('hint').textContent='Tap '+(next?'GPS drive':'Test drive')+' again to switch modes.'
+      return
+    }
+  }
+  modeConfirmTarget=null;modeConfirmUntil=0
   if(running){
     releaseAll()
     stopGPS()
@@ -374,47 +621,133 @@ function switchMode(next){
   $('gpsNotice').hidden=!road
   if(road&&running)startGPS()
   else if(road){
-    gpsText('GPS off')
+    gpsText('GPS off','off','')
     $('hint').textContent='While parked, start the engine and allow location access.'
   }
   render()
 }
 $('test').onclick=()=>switchMode(false)
 $('road').onclick=()=>switchMode(true)
+
+// Optional external telemetry bridge (wss://)
+let telemetryHub=null
+function updateBridgeUI(msg,connected){
+  if($('bridgeMsg'))$('bridgeMsg').textContent=msg
+  if($('bridgeToggle'))$('bridgeToggle').textContent=connected?'Disconnect':'Connect'
+}
+if($('bridgeUrl'))$('bridgeUrl').value=get('bridgeUrl')||''
+if($('bridgeToggle')){
+  $('bridgeToggle').onclick=()=>{
+    if(telemetryHub){
+      telemetryHub.disconnect?.()
+      telemetryHub=null
+      updateBridgeUI('Disconnected.',false)
+      return
+    }
+    const url=($('bridgeUrl')?.value||'').trim()
+    if(!/^wss?:\/\//i.test(url)){
+      updateBridgeUI('Enter a valid wss:// (or local ws://) URL.',false)
+      return
+    }
+    if(typeof TelemetryHub==='undefined'){
+      updateBridgeUI('Telemetry bridge module unavailable.',false)
+      return
+    }
+    save('bridgeUrl',url)
+    try{
+      telemetryHub=new TelemetryHub()
+      telemetryHub.onStatus=(s)=>updateBridgeUI(s,telemetryHub?.status==='connected'||telemetryHub?.status==='connecting')
+      telemetryHub.connectWebSocket(url)
+      updateBridgeUI('Connecting to bridge…',true)
+    }catch(e){
+      telemetryHub=null
+      updateBridgeUI(e?.message||'Could not connect to bridge.',false)
+    }
+  }
+}
+
 function loop(now,ignite=false){
   if(!running)return
   const dt=Math.min(.1,Math.max(.001,(now-previous)/1000))
   previous=now
-  let speed=null
+  const nowMs=Date.now()
+  let speed=null, measuredAccel=null, bridge=null
+  try{bridge=telemetryHub?.read?.()||null}catch{}
+
   if(road){
-    const value=sensor.read(Date.now())
-    speed=value??0
-    const held=value>0&&Date.now()-sensor.time>=5500
+    const value=sensor.read(nowMs)
+    const imuActive=Boolean(motion?.fusedReady&&performance.now()-(motion.time||0)<500)
+    if(bridge&&bridge.speed!=null){
+      speed=bridge.speed
+      measuredAccel=bridge.longG!=null?bridge.longG*35.3:null
+    }else if(imuActive&&motion.fusedSpeed!=null){
+      speed=motion.fusedSpeed
+      measuredAccel=motion.fusedAccel??sensor.acceleration(nowMs)
+    }else{
+      speed=value??0
+      measuredAccel=sensor.acceleration(nowMs)
+    }
+    const held=value>0&&nowMs-sensor.time>=5500
     const weak=sensor.accuracy>65&&sensor.source==='waiting'
-    const msg=held?'GPS · Last speed':weak&&value!==null?'Weak GPS':value!==null?(sensor.source==='estimated'?'GPS · Estimated':sensor.source==='reported'?'GPS · Live':'GPS · Stationary'):gpsError.startsWith('Location denied')?'GPS denied':gpsError.startsWith('Low GPS')?'Weak GPS':gpsError||sensor.time?'GPS · Retrying':'Waiting for GPS'
-    if($('gpsNotice').querySelector('span').textContent!==msg) gpsText(msg)
-    const info=sensor.fixes+' fixes · '+(sensor.accuracy===null?'unknown accuracy':'±'+Math.round(sensor.accuracy)+' m')+' · '+(sensor.seen?Math.max(0,Math.floor((Date.now()-sensor.seen)/1000))+'s ago':'no fresh data')
+    let msg, noticeState
+    if(bridge&&bridge.speed!=null){msg='Bridge · Live';noticeState='live'}
+    else if(held){msg='GPS · Last speed';noticeState='stale'}
+    else if(weak&&value!==null){msg='Weak GPS';noticeState='weak'}
+    else if(value!==null){
+      if(sensor.source==='estimated'){msg='GPS · Estimated';noticeState='estimated'}
+      else if(sensor.source==='reported'){msg='GPS · Live';noticeState='live'}
+      else{msg='GPS · Stationary';noticeState='live'}
+    }else if(gpsError.startsWith('Location denied')){msg='GPS denied';noticeState='error'}
+    else if(gpsError.startsWith('Low GPS')){msg='Weak GPS';noticeState='weak'}
+    else if(gpsError||sensor.time){msg='GPS · Retrying';noticeState='stale'}
+    else{msg='Waiting for GPS';noticeState='stale'}
+
+    const accStr=sensor.accuracy===null?'':'±'+Math.round(sensor.accuracy)+'m'
+    const ageStr=sensor.seen?Math.max(0,Math.floor((nowMs-sensor.seen)/1000))+'s':''
+    const meta=[accStr,ageStr].filter(Boolean).join(' · ')
+    gpsText(msg,noticeState,meta)
+    if($('imuBadge'))$('imuBadge').hidden=!(imuActive||(bridge&&bridge.speed!=null))
+
+    const info=sensor.fixes+' fixes · '+(sensor.accuracy===null?'unknown accuracy':'±'+Math.round(sensor.accuracy)+' m')+' · '+(sensor.seen?Math.max(0,Math.floor((nowMs-sensor.seen)/1000))+'s ago':'no fresh data')
     const hint=gpsError.startsWith('Location denied')||gpsError.startsWith('GPS needs')?gpsError:info+' · '+(value===null?'Retrying location':held?'Waiting for next fix':sensor.source==='waiting'?sensor.changes?'Checking motion':'No movement yet':sensor.source==='estimated'?'From positions':'From GPS speed')
     if($('hint').textContent!==hint)$('hint').textContent=hint
   }
+
+  // Smooth progressive ramp on sustained Gas hold (unless user is dragging)
+  if(!road&&active('gas')&&!gasDragging&&gasLevel<1){
+    gasLevel=Math.min(1,gasLevel+dt*2.2)
+    paintGasMeter()
+  }
   const brake=!road&&active('brake')
-  const audioFrame=drive.step(dt,!road&&active('gas')&&!brake,brake,active('rev')&&!speed,speed,road?sensor.acceleration(Date.now()):null)
+  const gasArg=!road&&!brake&&active('gas')?gasLevel:0
+  const latG=bridge?.latG??(motion?.zero&&performance.now()-motion.time<400?motion.x:session.gps?.x)??0
+  const turnRate=bridge?.turnRate??motion?.yawRate??session.gps?.turn??0
+  const grade=bridge?.grade??motion?.grade??session.gps?.grade??0
+  const jerk=motion?.jerk??0
+  const stepOpts={latG,turnRate,grade,jerk,pedal:bridge?.pedal??null,gearHint:bridge?.gear??null}
+
+  const audioFrame=drive.step(dt,gasArg,brake,active('rev')&&!speed,speed,measuredAccel,stepOpts)
   if(index===customIndex)audioFrame[5]=0
   audioFrame[10]=cabin
   audioFrame[11]=Number(volume.value)/100
   audioFrame[12]=ignite
+  audioFrame[13]=drive.heat??0
+  audioFrame[14]=drive.liftRate??0
   node.send(audioFrame)
   tickMeters(now,dt)
   render()
   frame=requestAnimationFrame(loop)
 }
+
 async function lockScreen(){
   if(!navigator.wakeLock)return
   try{const lock=await navigator.wakeLock.request('screen');if(running)wake=lock;else lock.release()}catch{}
 }
 function stop(){
   running=false
+  save('lastStop',String(Date.now()))
   finishMeters()
+  stopMediaSession()
   const trip=sensor
   cancelAnimationFrame(frame)
   releaseAll()
@@ -426,12 +759,15 @@ function stop(){
   const {manual,crackle}=drive
   drive=Object.assign(new Drive(index),{manual,crackle})
   document.body.classList.remove('on')
+  $('start').disabled=false
   $('start').querySelector('span').textContent='Start engine'
   $('gas').disabled=$('brake').disabled=true
   if(road){
-    gpsText('GPS off')
+    gpsText('GPS off','off','')
+    if($('imuBadge'))$('imuBadge').hidden=true
     $('hint').textContent=trip.fixes+' fixes · '+trip.stale+' stale · '+trip.changes+' position changes · peak '+Math.round(trip.peak*(mph?.621371:1))+(mph?' mph':' km/h')
   }
+  updateMuteWarn()
   render()
 }
 $('start').onclick=async()=>{
@@ -439,13 +775,21 @@ $('start').onclick=async()=>{
   if(running){stop();return}
   stopPreview()
   starting=true
+  $('start').disabled=true
+  $('start').querySelector('span').textContent='Starting…'
+  render()
   try{
     await prepareAudio()
     if(document.hidden){stop();return}
+    const lastStop=Number(get('lastStop')||0)
+    const isCold=!lastStop||(Date.now()-lastStop>10*60*1000)
+    drive.setColdStart?.(isCold)
     running=true
     beginMeters()
+    ensureMediaSession()
     loudness();lockScreen()
     document.body.classList.add('on')
+    $('start').disabled=false
     $('start').querySelector('span').textContent='Stop engine'
     $('gas').disabled=$('brake').disabled=road
     if(road)startGPS()
@@ -455,16 +799,34 @@ $('start').onclick=async()=>{
   }catch{
     stop()
     $('hint').textContent='Audio could not start. Try a browser with Web Audio enabled.'
-  }finally{starting=false}
+  }finally{
+    starting=false
+    $('start').disabled=false
+  }
 }
-document.onvisibilitychange=()=>{if(document.hidden){stopPreview();if(running)stop()}}
+document.onvisibilitychange=()=>{
+  if(document.hidden){
+    stopPreview()
+    if(running){
+      stop()
+      $('hint').textContent='Engine stopped while tab was in background.'
+    }
+  }
+}
 window.onpagehide=()=>{if(running)stop()}
 $('help').onclick=()=>{releaseAll();$('guide').showModal()}
 if(!document.fullscreenEnabled)$('expand').hidden=true
+function syncFullscreen(){
+  const fs=Boolean(document.fullscreenElement)
+  $('expand').setAttribute('aria-pressed',fs)
+  $('expand').setAttribute('aria-label',fs?'Exit fullscreen':'Enter fullscreen')
+}
+document.addEventListener('fullscreenchange',syncFullscreen)
 $('expand').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
   catch{$('expand').hidden=true}
 }
+
 // Default to Sport. Keep an explicit choice, including Off, across visits.
 const overrun=get('overrun')
 if(['0','1','2'].includes(overrun))drive.crackle=Number(overrun)
@@ -486,7 +848,34 @@ $('studio').onclose=()=>{
   $('generate').disabled=$('demo').disabled=false
   $('feedback').textContent=''
 }
+
+// Live validation for Custom Sound Studio
+function validateStudio(){
+  const files=['pull','idle','coast'].map(id=>[id,$(id+'File').files[0]])
+  for(const [id,file] of files){
+    if(file&&file.size>12*1024*1024){
+      $('feedback').textContent='The '+id+' file exceeds 12 MB.'
+      return false
+    }
+  }
+  const [c,low,high,idle,limit]=['cylinders','lowRPM','highRPM','idleRPM','redline'].map(id=>Number($(id).value))
+  const err=typeof validateVoiceParams==='function'?validateVoiceParams(c,low,high,idle,limit):''
+  $('feedback').textContent=err
+  return !err
+}
+for(const id of ['pullFile','idleFile','coastFile','cylinders','lowRPM','highRPM','idleRPM','redline']){
+  const el=$(id)
+  if(el)el.addEventListener(el.type==='file'?'change':'input',validateStudio)
+}
+if($('resetStudio')){
+  $('resetStudio').onclick=()=>{
+    $('builder').reset()
+    $('feedback').textContent=''
+  }
+}
+
 async function generateVoice(demo){
+  if(!demo&&!validateStudio())return
   const ticket=++generation
   $('generate').disabled=$('demo').disabled=true
   $('feedback').textContent='Reading audio on this device…'
@@ -522,7 +911,6 @@ async function generateVoice(demo){
     if(node)sendBank(bank)
     $('myCar').textContent=name
     $('myCar').hidden=false
-    $('builder').reset()
     $('studio').close()
     select(customIndex)
     $('hint').textContent='Play recording to compare, or start the engine and hold Gas. Crackle is off for custom sounds.'
@@ -536,7 +924,7 @@ $('builder').onsubmit=e=>{e.preventDefault();generateVoice(false)}
 $('demo').onclick=()=>generateVoice(true)
 
 // G-meter, lap timing and shift lights. No second geolocation watch.
-let session=new TrackSession(),lapEnabled=false,motion=null,calibration,attempt=0
+let session=new TrackSession(),lapEnabled=false,motion=null,calibration,calTick,attempt=0
 let meterStart=0,elapsedMs=0,lastPaint=0
 const lamps=Array.from($('lamps').children)
 function setMeters(open){
@@ -549,7 +937,9 @@ $('garageBack').onclick=()=>setMeters(false)
 $('configure').onclick=()=>{
   releaseAll()
   $('timing').disabled=running||starting
-  $('motionOn').disabled=running||starting
+  const hasMotion=typeof window.DeviceMotionEvent!=='undefined'
+  $('motionOn').disabled=running||starting||!hasMotion
+  if(!hasMotion&&!motion)$('motionMsg').textContent='Motion sensors unavailable on this browser — using GPS.'
   $('trackOptions').showModal()
 }
 $('timing').onclick=()=>{
@@ -557,14 +947,26 @@ $('timing').onclick=()=>{
   $('timing').textContent='Lap timer · '+(lapEnabled?'On':'Off')
   $('timing').setAttribute('aria-pressed',lapEnabled)
 }
+function orientationEvent(e){
+  if(motion&&motion.feedOrientation)motion.feedOrientation(e.alpha,e.beta,e.gamma)
+}
+function setCalProgress(show,pct=0){
+  if($('calProgress'))$('calProgress').hidden=!show
+  if($('calFill'))$('calFill').style.transform='scaleX('+Math.max(0,Math.min(1,pct))+')'
+}
 function removeMotion(message){
+  const hadMotion=Boolean(motion)
   attempt++
   clearTimeout(calibration)
+  clearInterval(calTick)
+  setCalProgress(false,0)
   window.removeEventListener('devicemotion',motionEvent)
+  window.removeEventListener('deviceorientation',orientationEvent)
   motion=null
   $('motionMsg').textContent=message
   $('motionOff').hidden=true
   $('mount').disabled=false
+  if(hadMotion&&!$('meters').hidden)$('meterNote').textContent=message
 }
 function motionEvent(e){
   if(!motion)return
@@ -572,6 +974,9 @@ function motionEvent(e){
   motion.read(e,performance.now())
   if(!ready&&motion.zero){
     clearTimeout(calibration)
+    clearInterval(calTick)
+    setCalProgress(true,1)
+    setTimeout(()=>setCalProgress(false,0),400)
     $('motionMsg').textContent='Calibrated for GPS drive. Recalibrate after moving the device.'
   }
 }
@@ -582,11 +987,22 @@ $('motionOn').onclick=async()=>{
   try{
     if(!window.DeviceMotionEvent)throw Error()
     if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted')throw Error()
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      try{await DeviceOrientationEvent.requestPermission()}catch{}
+    }
     if(token!==attempt||running||starting)return
-    motion=new MotionMeter($('mount').value==='flat')
+    const mountVal=$('mount').value
+    motion=new MotionMeter(mountVal==='flat',mountVal)
     $('mount').disabled=true
     $('motionOff').hidden=false
     window.addEventListener('devicemotion',motionEvent)
+    window.addEventListener('deviceorientation',orientationEvent)
+    const startCal=performance.now()
+    setCalProgress(true,.08)
+    calTick=setInterval(()=>{
+      if(!motion||motion.zero)return
+      setCalProgress(true,Math.min(.92,(performance.now()-startCal)/1400))
+    },100)
     calibration=setTimeout(()=>removeMotion('No stable motion readings. GPS estimates remain available.'),5000)
   }catch{if(token===attempt)removeMotion('Motion unavailable or denied. GPS estimates remain available.')}
 }
@@ -647,8 +1063,8 @@ function paintMeters(){
   show('lapTime',clockText(session.start==null?elapsedMs:Date.now()-session.start))
   show('bestLap',clockText(session.lastLap)+' / '+clockText(session.best))
   const xy=(a,b)=>{
-    const scale=100/Math.max(1,Math.hypot(a,b))
-    return [a*scale,-b*scale]
+    const s=100/Math.max(1,Math.hypot(a,b))
+    return [a*s,-b*s]
   }
   const [cx,cy]=xy(x??0,y??0)
   $('gDot').setAttribute('visibility',x==null&&y==null?'hidden':'visible')
@@ -658,8 +1074,8 @@ function paintMeters(){
   const rpm=running?drive.rpm/profiles[index].limit:0
   lamps.forEach((lamp,i)=>lamp.classList.toggle('lit',rpm>=.37+i*.05))
   show('shiftText',rpm>=.92?'SHIFT':'SIM RPM')
-  $('brakeBar').style.width=50*Math.min(1,Math.max(0,-y))+'%'
-  $('powerBar').style.width=50*Math.min(1,Math.max(0,y))+'%'
+  $('brakeBar').style.transform='scaleX('+Math.min(1,Math.max(0,-y)).toFixed(3)+')'
+  $('powerBar').style.transform='scaleX('+Math.min(1,Math.max(0,y)).toFixed(3)+')'
   const note=!road?'Simulated forward G only':!running?'Enable motion or lap timing in Setup':
     session.laps&&!session.gate?'Lap timer armed · waiting for accurate movement':
     session.laps&&!session.start?'Lap invalid · cross the start line to resume':
