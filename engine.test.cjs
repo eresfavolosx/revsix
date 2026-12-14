@@ -3,40 +3,20 @@ const assert=require('node:assert/strict')
 const {Drive,profiles,SpeedSensor}=require('./drive.js')
 const EngineSynth=require('./motor.js')
 const bank=require('./sounds.js')
-function decodeMp3(base64){
- const cp=require('node:child_process')
- try{
-  const wav=cp.execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar','48000','-f','f32le','-'],{input:Buffer.from(base64,'base64'),maxBuffer:48000000})
-  return new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
- }catch(err){
-  if(err.code!=='ENOENT')throw err
-  const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-  const mp3Path=path.join(os.tmpdir(),`revsix-${process.pid}.mp3`)
-  const wavPath=path.join(os.tmpdir(),`revsix-${process.pid}.wav`)
-  try{
-   fs.writeFileSync(mp3Path,Buffer.from(base64,'base64'))
-   cp.execFileSync('afconvert',['-f','WAVE','-d','LEF32@48000','-c','1',mp3Path,wavPath])
-   const buf=fs.readFileSync(wavPath)
-   let off=12
-   while(off+8<=buf.length){
-    const id=buf.toString('ascii',off,off+4)
-    const size=buf.readUInt32LE(off+4)
-    if(id==='data')return new Float32Array(buf.buffer,buf.byteOffset+off+8,size/4).subarray(576)
-    off+=8+size+(size&1)
-   }
-   throw new Error('WAV data chunk not found')
-  }finally{
-   for(const f of [mp3Path,wavPath])try{fs.unlinkSync(f)}catch{}
-  }
- }
+function decodeFile(relPath,rate=48000){
+ const cp=require('node:child_process'),path=require('node:path')
+ const wav=cp.execFileSync('ffmpeg',['-loglevel','error','-i',path.join(__dirname,relPath),'-ar',String(rate),'-f','f32le','-'],{maxBuffer:48000000})
+ return new Float32Array(wav.buffer,wav.byteOffset,wav.length/4)
 }
-const pcm=decodeMp3(bank.mp3)
+const pcm=decodeFile(bank.shared.file)
+for(const c of bank.cars)c.pcm=decodeFile(c.file)
 test('every car has a recorded preview and three or more distinct layers',()=>{
  assert.equal(bank.cars.length,profiles.length)
  for(const c of bank.cars){
+   const src=c.pcm||pcm
    assert.ok(c.layers.length>=3 && c.preview[1]>4)
    for(const [t,d] of [c.preview,...c.layers.map(l=>l.slice(1))]){
-     const clip=pcm.subarray(Math.round(t*48000),Math.round((t+d)*48000))
+     const clip=src.subarray(Math.round(t*48000),Math.round((t+d)*48000))
      assert.ok(clip.length>10000 && clip.some(x=>Math.abs(x)>.05))
    }
  }
@@ -523,8 +503,9 @@ test('each car has independent release recordings and stable levels through RPM 
   try{
     for(const [id,car] of profiles.entries()){
       for(const [start] of [...bank.cars[id].hits,...bank.cars[id].pull]){
-        assert.ok(!starts.has(start))
-        starts.add(start)
+        const key=bank.cars[id].file+':'+start
+        assert.ok(!starts.has(key))
+        starts.add(key)
       }
       let seed=20261212
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -552,9 +533,9 @@ test('continuous takes follow their recorded pitch at unity and exit at the boun
   for(const rate of [44100,48000]){
     const m=new EngineSynth(rate)
     // Provide the correct sample grid for both AudioContext rates.
-    const data=rate===48000?pcm:Float32Array.from({length:Math.floor(pcm.length*rate/48000)},(_,i)=>pcm[Math.floor(i*48000/rate)])
-    m.set({pcm:data,cars:bank.cars,limits:profiles.map(p=>p.limit)})
-    assert.deepEqual(m.runs.map(r=>r.length),[3,0,2,2,2,3])
+    const resample=src=>rate===48000?src:Float32Array.from({length:Math.floor(src.length*rate/48000)},(_,i)=>src[Math.floor(i*48000/rate)])
+    m.set({sharedPcm:resample(pcm),cars:bank.cars.map(c=>({...c,pcm:resample(c.pcm)})),limits:profiles.map(p=>p.limit)})
+    assert.deepEqual(m.runs.map(r=>r.length),[3,0,2,2,2,3,2,2,2])
     for(const runs of m.runs)for(const run of runs){
       m.run=run
       m.runPos=m.runMix=0
@@ -595,7 +576,7 @@ test('a local pull builds at both context rates and rejects unusable recordings'
   const build=require('./custom.js')
   for(const rate of [44100,48000]){
     const [start,duration]=bank.cars[0].runs[0][0]
-    const pull=Float32Array.from({length:Math.round(rate*duration)},(_,i)=>pcm[Math.round((start+i/rate)*48000)])
+    const pull=Float32Array.from({length:Math.round(rate*duration)},(_,i)=>bank.cars[0].pcm[Math.round((start+i/rate)*48000)])
     const args=[6,2100,7120,830,7500]
     assert.throws(()=>build(rate,{pull:new Float32Array(rate*2)},...args),/silent/)
     assert.throws(()=>build(rate,{pull:pull.slice(0,rate)},...args),/seconds/)
@@ -766,15 +747,16 @@ test('explicit startup plays once, exits on input and never follows profile swit
    m.set([0,0,id,0,0])
    assert.ok(fill(512).every(x=>x===0))
  }
- assert.equal(new Set([...bank.cars.map(c=>c.startup[0]),bank.customStart[0]]).size,7)
+ assert.equal(new Set([...bank.cars.map(c=>`${c.file}:${c.startup[0]}`),`shared:${bank.customStart[0]}`]).size,profiles.length+1)
 })
 
 test('GTS and LFA enter the idle loop on the same decoded sample at both output rates',()=>{
  for(const rate of [44100,48000]){
+   const carsAtRate=rate===48000?bank.cars:bank.cars.map(c=>({...c,pcm:new Float32Array(Math.ceil(((c.startup?c.startup[0]+10:60))*rate))}))
    const samples=rate===48000?pcm:new Float32Array(bank.cars[4].startup[0]*rate+rate*10)
-   for(const id of [0,4]){
+   for(const id of [0,4,6]){
      const m=new EngineSynth(rate)
-     m.set({pcm:samples,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+     m.set({sharedPcm:samples,cars:carsAtRate,limits:profiles.map(p=>p.limit)})
      const frame=[profiles[id].idle,0,id,0,0,1,false,false,0,0,false,.5,true]
      const advance=n=>m.fill(new Float32Array(n),new Float32Array(n))
      m.set(frame)
@@ -939,6 +921,10 @@ test('browser classic scripts share global scope without lexical collisions and 
 })
 
 test('idle and coast to 100% accelerate transitions are smooth without spikes, holes, or clipping across all cars',()=>{
+  const rand=Math.random
+  let seed=20261213
+  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  try{
   const rate=48000,win=Math.round(rate*.08),hop=Math.round(rate*.04),dt=1/60,block=Math.round(rate*dt)
   const measure=(car,setupDrive,steps)=>{
     const m=new EngineSynth(rate),d=new Drive(car)
@@ -985,4 +971,23 @@ test('idle and coast to 100% accelerate transitions are smooth without spikes, h
       for(let i=0;i<45;i++){const f=d.step(dt,0,false,false);f[10]=false;f[11]=.5;f[12]=false;m.set(f);m.fill(new Float32Array(block),new Float32Array(block))}
     },Array.from({length:108},(_,i)=>i<6?0:1))
   }
+  }finally{Math.random=rand}
+})
+
+test('lazy pack architecture keeps sounds.js lightweight and EngineSynth supports incremental hydrateCar',()=>{
+  const fs=require('node:fs'),path=require('node:path')
+  const soundsSize=fs.statSync(path.join(__dirname,'sounds.js')).size
+  assert.ok(soundsSize<150000,`sounds.js should be lightweight metadata (<150KB), got ${soundsSize}`)
+  assert.ok(fs.existsSync(path.join(__dirname,bank.shared.file)),'packs/shared.mp3 must exist')
+  for(const c of bank.cars)assert.ok(fs.existsSync(path.join(__dirname,c.file)),`${c.file} must exist`)
+
+  const m=new EngineSynth(48000)
+  m.set({sharedPcm:pcm,cars:bank.cars.map(({pcm:_,...meta})=>meta),limits:profiles.map(p=>p.limit)})
+  const l=new Float32Array(800),r=new Float32Array(800)
+  m.set([profiles[6].idle,0,6,0,0,1,false,false,0,0,false,.5,false])
+  m.fill(l,r)
+  assert.equal(l.some(v=>v!==0),false,'unhydrated car must output silence safely')
+  m.set({hydrateCar:{index:6,car:bank.cars[6],pcm:bank.cars[6].pcm}})
+  m.fill(l,r)
+  assert.ok(l.some(v=>Math.abs(v)>.001),'hydrated car 6 (SVJ) must produce audio')
 })

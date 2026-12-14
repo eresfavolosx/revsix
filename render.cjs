@@ -8,16 +8,19 @@ const {Drive,profiles}=require(path.resolve(root,'drive.js'))
 const Synth=require(path.resolve(root,'motor.js'))
 const bank=require(path.resolve(root,'sounds.js'))
 const rate=48000
-const data=execFileSync('ffmpeg',['-loglevel','error','-i','pipe:0','-ar',String(rate),'-f','f32le','-'],{
-  input:Buffer.from(bank.mp3,'base64'),maxBuffer:64000000})
-const pcm=new Float32Array(data.buffer,data.byteOffset,data.length/4)
-for(const [id,name] of ['gts','turbo','r32','gt500','lfa','ff'].slice(0,profiles.length).entries()){
+const decode=(file)=>{
+  const data=execFileSync('ffmpeg',['-loglevel','error','-i',path.resolve(root,file),'-ar',String(rate),'-f','f32le','-'],{maxBuffer:64000000})
+  return new Float32Array(data.buffer,data.byteOffset,data.length/4)
+}
+const sharedPcm=decode(bank.shared.file)
+for(const c of bank.cars)c.pcm=decode(c.file)
+for(const [id,name] of ['gts','turbo','r32','gt500','lfa','ff','svj','m5','gt3rs'].slice(0,profiles.length).entries()){
   let seed=20261212
   Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const motor=new Synth(rate),drive=new Drive(id)
   drive.flareTime=bank.cars[id].startup?.[2]
   if(process.env.CRACKLE)drive.crackle=Number(process.env.CRACKLE)
-  motor.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+  motor.set({sharedPcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
   const l=new Float32Array(800),r=new Float32Array(800),blocks=[],log=[]
   function play(seconds,gas=false,brake=false,gps=null){
     for(let i=0;i<seconds*60;i++){

@@ -25,34 +25,89 @@ class EngineSynth {
     this.model=-1
   }
   set(v){
-    if(v.pcm){
+    if(v.hydrateCar){
+      const {index,car,pcm}=v.hydrateCar
+      const slice=(c,clip)=>(c.pcm||pcm).subarray(Math.round(clip[0]*this.rate),Math.round((clip[0]+clip[1])*this.rate))
+      const makeLayer=(c,[rpm,start,len,overlap,paths,anchor])=>({
+        rpm,anchor,data:slice(c,[start,len]),overlap:Math.round(overlap*this.rate),
+        paths:paths.map(([offset,correlation])=>[Math.round(offset*this.rate),correlation]),path:0
+      })
+      if(!this.cars)this.cars=[]
+      if(!this.spools)this.spools=[]
+      if(!this.lanes)this.lanes=[]
+      if(!this.air)this.air=[]
+      if(!this.ups)this.ups=[]
+      if(!this.downs)this.downs=[]
+      if(!this.hits)this.hits=[]
+      if(!this.pulls)this.pulls=[]
+      if(!this.shiftPops)this.shiftPops=[]
+      if(!this.raceCuts)this.raceCuts=[]
+      if(!this.runs)this.runs=[]
+      if(!this.starts)this.starts=[]
+      if(!this.idleOffsets)this.idleOffsets=[]
+      if(!this.revs)this.revs=[]
+      this.cars[index]=car.layers.map(layer=>makeLayer(car,layer))
+      this.spools[index]=car.spool?makeLayer(car,car.spool):null
+      this.lanes[index]=car.lanes
+      this.air[index]=car.releases?.map(clip=>slice(car,clip))
+      this.ups[index]=car.up?.map(clip=>slice(car,clip))
+      this.downs[index]=car.down?.map(clip=>slice(car,clip))
+      this.hits[index]=car.hits?.map(clip=>slice(car,clip))
+      this.pulls[index]=car.pull?.map(clip=>slice(car,clip))
+      if(this.sharedPcm){
+        const sharedSlice=clip=>this.sharedPcm.subarray(Math.round(clip[0]*this.rate),Math.round((clip[0]+clip[1])*this.rate))
+        this.shiftPops[index]=car.shiftPops?.map(sharedSlice)
+        this.raceCuts[index]=car.raceCuts?.map(sharedSlice)
+      }else{
+        this.shiftPops[index]=car.shiftPops?.map(clip=>slice(car,clip))
+        this.raceCuts[index]=car.raceCuts?.map(clip=>slice(car,clip))
+      }
+      this.runs[index]=(car.runs||[]).map(([clip,trace])=>({
+        data:slice(car,clip),trace,rising:trace.at(-1)>trace[0]
+      }))
+      this.starts[index]=car.startup?slice(car,car.startup):null
+      this.idleOffsets[index]=car.continuousIdle?
+        (this.cars[index][0].data.byteOffset-this.starts[index].byteOffset)/Float32Array.BYTES_PER_ELEMENT:-1
+      this.revs[index]=car.rev?slice(car,car.rev):null
+      if(this.model===index){
+        this.positions.fill(0)
+        this.startup=null
+        this.blip=null
+        this.run=null
+      }
+      return
+    }
+    if(v.pcm||v.sharedPcm){
       this.model=-1
+      this.sharedPcm=v.sharedPcm||v.pcm
       const cars=v.custom?[...v.cars,v.custom]:v.cars
       const slice=(car,[start,length])=>(car.pcm||v.pcm).subarray(Math.round(start*this.rate),Math.round((start+length)*this.rate))
+      const sharedSlice=([start,length])=>this.sharedPcm.subarray(Math.round(start*this.rate),Math.round((start+length)*this.rate))
       const makeLayer=(car,[rpm,start,len,overlap,paths,anchor])=>({
         rpm,anchor,data:slice(car,[start,len]),overlap:Math.round(overlap*this.rate),
         paths:paths.map(([offset,correlation])=>[Math.round(offset*this.rate),correlation]),path:0
       })
-      this.cars=cars.map(c=>c.layers.map(layer=>makeLayer(c,layer)))
-      this.spools=cars.map(c=>c.spool?makeLayer(c,c.spool):null)
+      this.cars=cars.map(c=>(c.pcm||v.pcm)?c.layers.map(layer=>makeLayer(c,layer)):null)
+      this.spools=cars.map(c=>(c.pcm||v.pcm)&&c.spool?makeLayer(c,c.spool):null)
       this.limits=v.limits
       this.lanes=cars.map(c=>c.lanes)
-      const clips=key=>cars.map(c=>c[key]?.map(clip=>slice(c,clip)))
+      const clips=key=>cars.map(c=>(c.pcm||v.pcm)?c[key]?.map(clip=>slice(c,clip)):null)
+      const sharedClips=key=>cars.map(c=>c[key]?.map(clip=>sharedSlice(clip)))
       this.air=clips('releases')
       this.ups=clips('up')
       this.downs=clips('down')
       this.hits=clips('hits')
       this.pulls=clips('pull')
-      this.shiftPops=clips('shiftPops')
-      this.raceCuts=clips('raceCuts')
-      this.runs=cars.map(c=>(c.runs||[]).map(([clip,trace])=>({
+      this.shiftPops=sharedClips('shiftPops')
+      this.raceCuts=sharedClips('raceCuts')
+      this.runs=cars.map(c=>(c.pcm||v.pcm)?(c.runs||[]).map(([clip,trace])=>({
         data:slice(c,clip),trace,rising:trace.at(-1)>trace[0]
-      })))
-      this.starts=cars.map(c=>c.startup?slice(c,c.startup):null)
-      if(v.custom&&v.customStart)this.starts[v.cars.length]=slice({},v.customStart)
-      this.idleOffsets=cars.map((c,i)=>c.continuousIdle?
+      })):[])
+      this.starts=cars.map(c=>(c.pcm||v.pcm)&&c.startup?slice(c,c.startup):null)
+      if(v.custom&&v.customStart)this.starts[v.cars.length]=sharedSlice(v.customStart)
+      this.idleOffsets=cars.map((c,i)=>c.continuousIdle&&this.cars[i]&&this.starts[i]?
         (this.cars[i][0].data.byteOffset-this.starts[i].byteOffset)/Float32Array.BYTES_PER_ELEMENT:-1)
-      this.revs=cars.map(c=>c.rev?slice(c,c.rev):null)
+      this.revs=cars.map(c=>(c.pcm||v.pcm)&&c.rev?slice(c,c.rev):null)
       return
     }
     const [rpm,,model,shift,pop]=v
@@ -71,7 +126,7 @@ class EngineSynth {
       this.cabin=+!!v[10]
       this.presence=this.bass=this.upper=0
       // The short Turbo S revs have more air noise, the R32 much less.
-      this.edge=[.71,.26,1.08,.61,.54,.32,.38][model]
+      this.edge=[.71,.26,1.08,.61,.54,.32,.42,.58,.68,.38][model]??.5
       this.shiftClip=null
       this.boost=this.limitPhase=this.match=0
       this.release=null
@@ -83,9 +138,9 @@ class EngineSynth {
       this.overrun=0
       // Delay and spacing are tuned separately for the flat sixes, RB26
       // and V8. Preserve the original playback rate of each pressure pulse.
-      this.shiftLength=[.085,.079,.147,.158,.155,.091,.12][model]
-      this.interval=[.32,.39,.25,.44,.36,.32,.35][model]
-      this.accent=[1,.76,.87,1.05,.68,.85,0][model]
+      this.shiftLength=[.085,.079,.147,.158,.155,.091,.105,.125,.082,.12][model]??.12
+      this.interval=[.32,.39,.25,.44,.36,.32,.28,.33,.30,.35][model]??.35
+      this.accent=[1,.76,.87,1.05,.68,.85,.92,.88,.95,0][model]??0
       this.model=model
       this.positions.fill(0)
       this.delay.fill(0)
@@ -109,7 +164,7 @@ class EngineSynth {
       // Only borrow the initial attack. The demonstrations include
       // throttle lifts and even a second rev while the pedal stays down.
       this.blip=this.revs[model]
-      this.attackEnd=[.46,.52,.37,.48,.52,.42][model]
+      this.attackEnd=[.46,.52,.37,.48,.52,.42,.48,.48,.46,.42][model]??.45
       this.blipPos=0
       this.blend=0
     }
@@ -180,7 +235,7 @@ class EngineSynth {
         (this.popIndex+1+Math.floor(Math.random()*(releases.length-1)))%releases.length
       this.shiftPop=releases[this.popIndex]
       this.popPos=-Math.round(this.rate*(down?.104:this.shiftLength*.15))
-      this.popRate=[1,.98,1.055,.89,1.09,1.025][model]
+      this.popRate=[1,.98,1.055,.89,1.09,1.025,1.04,1.06,1.02,1][model]??1
       // In Race the ignition cut lands before the longer GTS afterfire.
       // Downshifts give the rev-match room to speak first.
       const cuts=this.raceCuts?.[model]
@@ -192,7 +247,7 @@ class EngineSynth {
         this.popPos=-Math.round(this.rate*(down?.179:.067))
       }
       this.popEnd=Math.min(this.shiftPop.length,this.rate*(down?(level===2?.455*Math.min(1,this.popRate):.365):(level===2?.342:.225)))
-      this.popGain=(level===2?(down?1.18:1.08):.71)*(.61+.39*Math.min(1,fraction))*[1,.97,.91,.98,1.29,1.28][model]
+      this.popGain=(level===2?(down?1.18:1.08):.71)*(.61+.39*Math.min(1,fraction))*([1,.97,.91,.98,1.29,1.28,1.18,1.15,1.05,1][model]??1)
     }
     // A new gear or throttle application cancels the remaining coast
     // events. Only a real lift arms them, never a downshift by itself.
@@ -326,7 +381,7 @@ class EngineSynth {
   fill(left,right){
     const [rpm,load,model,,,,limiter,,,,cabin=false,volume=.35]=this.drive
     const focus=this.edge*(.70+.72*volume)
-    if(!this.cars||!rpm){left.fill(0);right.fill(0);return}
+    if(!this.cars?.[model]||!rpm){left.fill(0);right.fill(0);return}
     const layers=this.cars[model],dt=1/this.rate
     for(let i=0;i<left.length;i++){
       this.rpm+=(rpm-this.rpm)*dt*(this.cut>0?64:32)
@@ -376,7 +431,7 @@ class EngineSynth {
       // Two short integrators reject individual cylinder pulses.
       this.energy+=(engine*engine-this.energy)*dt*80
       this.average+=(this.energy-this.average)*dt*80
-      const correction=Math.max(.71,Math.min(2.05,.205/Math.sqrt(.0001+this.average)))
+      const correction=Math.max(.68,Math.min(2.05,.205/Math.sqrt(.0001+this.average)))
       this.trim+=(correction-this.trim)*dt*90
       engine*=this.trim
       this.boost+=(throttle*Math.min(1,f*1.6)-this.boost)*dt*4
@@ -417,7 +472,7 @@ class EngineSynth {
       }
       // The pitch drop and recorded torque return carry the shift. No
       // hard gate on shifts or redline, and no sidechain gain reduction.
-      this.limitPhase=limiter?(this.limitPhase+dt*(model<2?12:9))%1:0
+      this.limitPhase=limiter?(this.limitPhase+dt*(model<2||model===8?12:9))%1:0
       const gap=this.cut>0?Math.sin(Math.PI*this.cut/this.shiftLength):0
       const loadCurve=Math.pow(throttle,1.25)
       const target=(.72+.08*f+.38*loadCurve)*(1-.13*gap-.05*softDip-.09*Math.sin(Math.PI*this.limitPhase)**2)

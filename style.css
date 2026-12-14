@@ -160,6 +160,8 @@ h1.long{font-size:min(4.6vw,7.4vh,72px)}
 .japan{background-image:url(japan.webp)}
 .legends{background-image:url(legends.webp)}
 .car.ff{background:url(ff.webp) no-repeat center/86% auto}
+.car.svj{background:url(svj.webp) no-repeat center/86% auto}
+.car.m5{background:url(m5.webp) no-repeat center/86% auto}
 .car.waveform{background:repeating-linear-gradient(90deg,#ef443d 0 1%,transparent 1% 2%);clip-path:polygon(0 50%,15% 44%,19% 28%,24% 46%,35% 10%,41% 43%,52% 4%,63% 42%,72% 20%,82% 46%,100% 50%,82% 54%,72% 80%,63% 58%,52% 96%,41% 57%,35% 90%,24% 54%,19% 72%,15% 56%);mix-blend-mode:normal}
 
 .models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -393,8 +395,8 @@ dialog .secondary,#myCar{background:var(--surface2);color:var(--ink);border:1px 
   .identity h1.long{font-size:min(8vw,4vh,34px)}
   .spec{font-size:12px;justify-content:center;gap:6px}
   .studio{margin:2px auto 4px;width:min(84%,28vh)}
-  .models{gap:6px}
-  .models button{min-height:44px;height:44px;font-size:12px;gap:2%;border-radius:9px}
+  .models{gap:5px}
+  .models button{min-height:42px;height:42px;font-size:12px;gap:2%;border-radius:9px}
   .models .car{width:46%}
 
   .cluster{width:100%;gap:4px}

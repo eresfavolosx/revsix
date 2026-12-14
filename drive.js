@@ -2,12 +2,15 @@
 const driveClamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const driveSmoothstep=(e0,e1,x)=>{const t=driveClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)}
 const profiles = [
-  {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310],response:1.05,shiftBias:.02,lope:8},
-  {make:'Porsche',name:'911 Turbo S', spec:'3.8 L · Fi Exhaust', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330],response:.95,shiftBias:-.02,lope:8},
-  {make:'Nissan',name:'GT-R R32',spec:'RB26 · HKS Super Drager',limit:8000,idle:900,gears:[70,115,171,225,274],response:.92,shiftBias:.01,lope:11},
-  {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',limit:6250,idle:770,gears:[81,125,173,229,267,299],response:.9,shiftBias:-.04,lope:14},
-  {make:'Lexus',name:'LFA',spec:'4.8 L · V10',limit:9000,idle:900,gears:[83,127,176,226,277,325],response:1.15,shiftBias:.05,lope:7},
-  {make:'Ferrari',name:'FF',spec:'6.3 L · V12 · Fi Exhaust',limit:8250,idle:925,gears:[76,119,164,212,258,305,335],response:1.12,shiftBias:.04,lope:9}
+  {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',trans:'8-speed PDK',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310],response:1.05,shiftBias:.02,lope:8},
+  {make:'Porsche',name:'911 Turbo S', spec:'3.8 L · Fi Exhaust', trans:'8-speed PDK',limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330],response:.95,shiftBias:-.02,lope:8},
+  {make:'Nissan',name:'GT-R R32',spec:'RB26 · HKS Super Drager',trans:'5-speed',limit:8000,idle:900,gears:[70,115,171,225,274],response:.92,shiftBias:.01,lope:11},
+  {make:'Ford',name:'Shelby GT500',spec:'5.4 L supercharged V8',trans:'6-speed',limit:6250,idle:770,gears:[81,125,173,229,267,299],response:.9,shiftBias:-.04,lope:14},
+  {make:'Lexus',name:'LFA',spec:'4.8 L · V10',trans:'6-speed',limit:9000,idle:900,gears:[83,127,176,226,277,325],response:1.15,shiftBias:.05,lope:7},
+  {make:'Ferrari',name:'FF',spec:'6.3 L · V12 · Fi Exhaust',trans:'7-speed',limit:8250,idle:925,gears:[76,119,164,212,258,305,335],response:1.12,shiftBias:.04,lope:9},
+  {make:'Lamborghini',name:'Aventador SVJ',spec:'6.5 L · V12 · Novitec',trans:'7-speed ISR',limit:8500,idle:850,gears:[85,129,176,225,274,319,350],response:1.18,shiftBias:.05,lope:8},
+  {make:'BMW',name:'M5 E60',spec:'5.0 L · S85 V10',trans:'7-speed SMG',limit:8250,idle:850,gears:[66,105,152,202,250,295,320],response:1.10,shiftBias:.03,lope:8},
+  {make:'Porsche',name:'911 GT3 RS',spec:'4.0 L · NA Flat-6 · Armytrix',trans:'7-speed PDK',limit:9000,idle:920,gears:[68,110,154,198,242,286,312],response:1.20,shiftBias:.05,lope:7}
 ]
 class Drive {
   constructor(model=0) {
@@ -40,8 +43,8 @@ class Drive {
   // Torsional compliance, in equivalent crank RPM. Solve the damped spring
   // analytically so that a slow display frame cannot inject energy.
   compliance(dt,torque,shift){
-    const w=2*Math.PI*[6.4,6.9,4.7,4.1,5.4,6.7,5.6][this.model]
-    const damping=[.61,.64,.49,.46,.54,.62,.56][this.model]
+    const w=2*Math.PI*([6.4,6.9,4.7,4.1,5.4,6.7,6.6,5.8,7.1,5.6][this.model]??5.6)
+    const damping=[.61,.64,.49,.46,.54,.62,.60,.55,.65,.56][this.model]??.56
     const decay=w*damping, wd=w*Math.sqrt(1-damping*damping)
     const c=Math.cos(wd*dt), s=Math.sin(wd*dt)/wd, e=Math.exp(-decay*dt)
     const x=this.twist
@@ -151,7 +154,7 @@ class Drive {
         const intensity=this.manual||brake||accel<-8?1:.65
         this.matchPeak=Math.min(650,Math.max(220,deltaRPM*.45))*intensity
       }else this.match=0
-      this.engage=direction>0&&this.load>.48?(this.model<2?.115:.165):0
+      this.engage=direction>0&&this.load>.48?(this.model<2||this.model===8?.115:.165):0
       this.shiftDip=direction>0&&this.load<=.48?.11:0
     }
     this.engage=Math.max(0,this.engage-dt)
@@ -168,7 +171,7 @@ class Drive {
     const idleLope=lopeAmp*(.55*Math.sin(7.3*this.age)+.3*Math.sin(11.9*this.age+1.1)+.15*Math.sin(19.7*this.age+2.4))
     const launchSlip=Math.pow(power,1.45)*Math.max(0,1150-speed*38)
     const target=blip?car.limit*.985:Math.max(car.idle+flare+idleLope,matched+blipRPM+launchSlip)
-    const rpmRate=blip?3.8:this.engage>0?(this.model<2?35:23):this.lock>.05?18:target<this.rpm?10:8.5
+    const rpmRate=blip?3.8:this.engage>0?(this.model<2||this.model===8?35:23):this.lock>.05?18:target<this.rpm?10:8.5
     this.rpm+=(Math.min(car.limit,target+rebound)-this.rpm)*(1-Math.exp(-dt*rpmRate))
     this.rpm=Math.min(car.limit,this.rpm)
     const effectiveLoad=this.shiftDip>0?this.load*.68:this.load

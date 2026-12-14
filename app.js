@@ -12,7 +12,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=23'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=24'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
@@ -226,18 +226,51 @@ function stopPreview(){
   if(preview){preview.onended=null;preview.stop();preview=null}
   $('listen').textContent='▶ Play recording'
 }
-async function loadBank(){
+const packBuffers=new Map(),packPromises=new Map()
+async function ensureAudioContext(){
   if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
   await ctx.resume()
   if(!output){
     output=exhaustOutput(ctx)
     setPlacement(true)
   }
-  if(!decoded){
-    const bytes=Uint8Array.from(atob(audioBank.mp3),c=>c.charCodeAt(0))
-    decoded=ctx.decodeAudioData(bytes.buffer).catch(e=>{decoded=null;throw e})
+}
+async function loadPack(file){
+  await ensureAudioContext()
+  if(packBuffers.has(file))return packBuffers.get(file)
+  if(!packPromises.has(file)){
+    const p=(async()=>{
+      let bytes
+      if(window.PACK_DATA?.[file]){
+        bytes=Uint8Array.from(atob(window.PACK_DATA[file]),c=>c.charCodeAt(0)).buffer
+      }else{
+        const res=await fetch(file+'?v=24')
+        if(!res.ok)throw Error('Failed to load '+file)
+        bytes=await res.arrayBuffer()
+      }
+      const buf=await ctx.decodeAudioData(bytes)
+      packBuffers.set(file,buf)
+      return buf
+    })().catch(e=>{packPromises.delete(file);throw e})
+    packPromises.set(file,p)
   }
-  return decoded
+  return packPromises.get(file)
+}
+async function loadShared(){
+  return loadPack(audioBank.shared.file)
+}
+async function loadCarAudio(i){
+  const car=audioBank.cars[i]
+  if(!car)return loadShared()
+  const [,buf]=await Promise.all([loadShared(),loadPack(car.file)])
+  if(node){
+    node.send({hydrateCar:{index:i,car,pcm:buf.getChannelData(0)}})
+  }
+  return buf
+}
+async function loadBank(i=index===customIndex?0:index){
+  await loadShared()
+  return loadCarAudio(i)
 }
 $('listen').onclick=async()=>{
   if(preview){stopPreview();return}
@@ -245,13 +278,13 @@ $('listen').onclick=async()=>{
   const token=++requestId
   $('listen').textContent='Loading…'
   try{
-    const buffer=await loadBank()
+    const buffer=index===customIndex?customBuffer:await loadCarAudio(index)
     if(token!==requestId)return
     const [start,length]=(index===customIndex?voice:audioBank.cars[index]).preview
     if(!previewGain){previewGain=ctx.createGain();previewGain.connect(output.input)}
     previewGain.gain.value=volume.value/100
     preview=ctx.createBufferSource()
-    preview.buffer=index===customIndex?customBuffer:buffer
+    preview.buffer=buffer
     preview.connect(previewGain)
     preview.onended=()=>{if(token===requestId){preview=null;stopPreview()}}
     preview.start(0,start,length)
@@ -259,7 +292,8 @@ $('listen').onclick=async()=>{
   }catch{stopPreview();$('hint').textContent='Recording unavailable. Reload and try again.'}
 }
 async function prepareAudio(){
-  const buffer=await loadBank()
+  await loadShared()
+  await loadCarAudio(index===customIndex?0:index)
   if(node) return
   master=ctx.createGain()
   master.gain.value=0
@@ -274,7 +308,7 @@ async function prepareAudio(){
     node.onaudioprocess=({outputBuffer:b})=>motor.fill(b.getChannelData(0),b.getChannelData(1))
     node.send=v=>motor.set(v)
   }
-  sendBank(buffer)
+  sendBank()
   node.connect(master)
 }
 
@@ -369,8 +403,8 @@ function render(){
   }
 }
 
-const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF']
-function picture(i){if(i===customIndex)return 'car waveform';if(i===5)return 'car ff';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
+const short=['GTS Fi','Turbo S','R32 HKS','GT500','LFA','FF','SVJ V12','M5 V10','GT3 RS']
+function picture(i){if(i===customIndex)return 'car waveform';if(i===5)return 'car ff';if(i===6)return 'car svj';if(i===7)return 'car m5';if(i===8)return 'car three';i=[1,0,4,7,8][i];return 'car '+['','japan','legends'][Math.floor(i/3)]+' '+['','two','three'][i%3]}
 models.forEach((b,pos)=>{
   const j=order[pos]
   b.innerHTML='<span class="'+picture(j)+'"></span>'+short[j]
@@ -409,7 +443,7 @@ function select(i){
   $('model').textContent=car.name
   $('model').classList.toggle('long',car.name.length>12)
   $('spec').textContent=car.spec
-  $('trans').textContent=car.gears.length+'-speed'+(i<2?' PDK':'')
+  $('trans').textContent=car.trans||(car.gears.length+'-speed'+(i<2||i===8?' PDK':''))
   $('limit').textContent=fmt(car.limit)+' rpm'
   $('car').className=picture(i)
   $('car').setAttribute('aria-label',car.make+' '+car.name)
@@ -417,6 +451,7 @@ function select(i){
   updateMediaMetadata()
   scale()
   render()
+  if(ctx&&i!==customIndex)loadCarAudio(i).catch(()=>{})
 }
 
 $('browse').onclick=()=>{releaseAll();$('create').disabled=running||starting
@@ -833,8 +868,16 @@ if(['0','1','2'].includes(overrun))drive.crackle=Number(overrun)
 select(index)
 tuning()
 
-function sendBank(buffer){
-  node.send({pcm:buffer.getChannelData(0),cars:audioBank.cars,custom:voice,customStart:audioBank.customStart,limits:profiles.map(c=>c.limit)})
+function sendBank(){
+  const sharedBuf=packBuffers.get(audioBank.shared.file)
+  if(!sharedBuf||!node)return
+  node.send({
+    sharedPcm:sharedBuf.getChannelData(0),
+    cars:audioBank.cars.map(c=>({...c,pcm:packBuffers.get(c.file)?.getChannelData(0)||null})),
+    custom:voice,
+    customStart:audioBank.customStart,
+    limits:profiles.map(c=>c.limit)
+  })
 }
 $('myCar').onclick=()=>{select(customIndex);$('catalog').close()}
 $('create').onclick=()=>{
@@ -880,7 +923,7 @@ async function generateVoice(demo){
   $('generate').disabled=$('demo').disabled=true
   $('feedback').textContent='Reading audio on this device…'
   try{
-    const bank=await loadBank(),rate=ctx.sampleRate
+    const bank=await loadCarAudio(0),rate=ctx.sampleRate
     const files=['pull','idle','coast'].map(id=>[id,$(id+'File').files[0]])
     const clips={}
     if(demo){
@@ -908,7 +951,7 @@ async function generateVoice(demo){
     profiles[customIndex]={make:'Custom',name,spec:c+' cylinders · '+result.layers.length+' layers',limit,idle,gears:[74,120,169,218,264,310]}
     voice=result
     customBuffer=buf
-    if(node)sendBank(bank)
+    if(node)sendBank()
     $('myCar').textContent=name
     $('myCar').hidden=false
     $('studio').close()

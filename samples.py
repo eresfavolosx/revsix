@@ -77,6 +77,36 @@ takes=[
   (35.26,1.63,[1516,1470,1423],.25),
   (39.45,2.47,[266,256,242],1.2),
   (20.65,2.25,[1237,1310,1384],.25)
+ ],[
+  (106.80,1.80,[110,111,110,110],0.5),
+  (127.60,1.60,[157,157,160,173],1.0),
+  (152.50,2.00,[187,172,158,156],1.0),
+  (154.30,2.60,[158,180,210,245,277],1.0),
+  (81.50,2.80,[221,225,229,234,239],1.0),
+  (84.80,2.00,[224,240,256,274],1.0),
+  (157.20,1.80,[223,238,252,266,278],1.0),
+  (147.40,0.90,[277,296,318],1.0),
+  (139.20,3.40,[242,236,228,220,206],1.0),
+  (159.60,1.50,[236,242,232,222],1.0)
+ ],[
+  (3.20,3.20,[125,125,124,125],2/3),
+  (12.80,0.90,[278,220,175,140],1.0),
+  (56.50,3.40,[499,455,405,350],1.0),
+  (53.40,2.00,[508,492,475,450],1.0),
+  (46.20,2.80,[557,530,500,473],1.0),
+  (42.90,2.50,[845,860,875,888,900],2/3),
+  (37.40,2.50,[538,564,588,614,630],1.0),
+  (39.80,2.35,[624,642,658,672,684],1.0)
+ ],[
+  (114.80,2.10,[231,231,230,229],0.2),
+  (94.40,1.40,[244,215,185,165],0.5),
+  (117.70,1.30,[110,145,185,228],1.0),
+  (53.60,1.60,[182,210,242,275],1.0),
+  (118.20,1.50,[159,206,262,322],1.0),
+  (79.40,2.90,[296,290,282,265],1.0),
+  (63.40,1.70,[281,303,325,346],1.0),
+  (75.90,2.00,[297,312,327,340],1.0),
+  (55.20,1.90,[289,325,360,395,426],1.0)
  ]]
 # Fraction of redline : take index. Cruise, acceleration, engine braking.
 lanes=[
@@ -85,10 +115,14 @@ lanes=[
  [[(.11,0),(.22,1),(.34,2),(.60,3),(.85,9)],[(.11,0),(.2,1),(.37,2),(.57,7),(.74,5),(.93,6)],[(.11,0),(.28,8),(.52,3),(.84,4)]],
  [[(.13,0),(.29,1),(.5,5),(.81,6)],[(.13,0),(.31,1),(.46,2),(.83,3)],[(.13,0),(.28,7),(.43,4),(.60,5),(.85,3)]],
  [[(.09,0),(.18,1),(.38,2),(.56,7),(.83,5)],[(.09,0),(.19,1),(.36,2),(.51,3),(.65,4),(.85,5)],[(.09,0),(.18,1),(.43,8),(.65,6),(.86,7)]],
- [[(.12,0),(.3,1),(.49,3),(.65,4),(.81,10),(.96,6)],[(.12,0),(.29,1),(.4,2),(.51,3),(.62,4),(.74,5),(.86,6),(.98,7)],[(.12,0),(.29,1),(.52,3),(.73,9),(.9,8)]]
+ [[(.12,0),(.3,1),(.49,3),(.65,4),(.81,10),(.96,6)],[(.12,0),(.29,1),(.4,2),(.51,3),(.62,4),(.74,5),(.86,6),(.98,7)],[(.12,0),(.29,1),(.52,3),(.73,9),(.9,8)]],
+ [[(0.10,0),(0.38,1),(0.54,4),(0.60,6),(0.75,7)],[(0.10,0),(0.38,1),(0.50,3),(0.59,5),(0.72,7)],[(0.10,0),(0.38,2),(0.54,8),(0.62,9),(0.75,7)]],
+ [[(0.12,0),(0.30,1),(0.61,2),(0.75,4),(0.85,5)],[(0.12,0),(0.30,1),(0.65,2),(0.85,6),(0.95,7)],[(0.12,0),(0.30,1),(0.61,2),(0.70,3),(0.75,4)]],
+ [[(0.10,0),(0.21,1),(0.37,2),(0.51,3),(0.71,7)],[(0.10,0),(0.37,2),(0.53,4),(0.70,6),(0.80,8)],[(0.10,0),(0.21,1),(0.37,2),(0.63,5),(0.78,8)]]
 ]
-previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02),(3.49,7.54),(14.1,8.55)]
-redline=[375,360,400,6250/15,750,412.5]
+slugs=['gts','turbo','r32','gt500','lfa','ff','svj','m5','gt3rs']
+previews=[(29.65,6.8),(6.45,6.6),(12.55,9.25),(18.68,8.02),(3.49,7.54),(14.1,8.55),(153.80,7.60),(37.20,8.60),(53.40,7.60)]
+redline=[375,360,400,6250/15,750,412.5,425.0,687.5,450.0]
 blips={0:(.23,1.51),1:(.43,1.95),2:(4.66,4.44),3:(.61,2.45),4:(.95,1.64)}
 # R32 and Turbo S use free-rev throttle returns as shift cues.
 upshifts=[
@@ -97,14 +131,20 @@ upshifts=[
  [(16.90,.21),(17.54,.21),(18.31,.23)],
  [(36.09,.32),(37.30,.28),(38.25,.26)],
  [(22.43,.34),(24.44,.34),(22.51,.31)],
- [(16.58,.34),(19.69,.32),(26.91,.31)]]
+ [(16.58,.34),(19.69,.32),(26.91,.31)],
+ [(136.35,.28),(147.15,.26),(157.00,.28)],
+ [(33.05,.28),(35.55,.28),(42.30,.30)],
+ [(57.20,.26),(65.15,.26),(72.75,.26)]]
 downshifts=[
  [(30.24,.26),(31.77,.28),(33.42,.25)],
  [(7.05,.24),(9.22,.25),(11.95,.26)],
  [(16.82,.25),(17.48,.27),(18.26,.28)],
  [(19.42,.29),(22.22,.31),(26.70,.3)],
  [(1.23,.29),(4.55,.30),(9.14,.32)],
- [(42.44,.32),(48.52,.32),(54.02,.28)]]
+ [(42.44,.32),(48.52,.32),(54.02,.28)],
+ [(138.30,.30),(148.45,.30),(159.25,.30)],
+ [(49.55,.32),(52.60,.32),(55.90,.32)],
+ [(98.15,.26),(103.90,.28),(111.90,.28)]]
 # Continuous rising and falling orders. Values are measured in Hz at
 # equal time intervals and preserve the changing timbre of the source.
 runs=[
@@ -120,8 +160,13 @@ runs=[
   (23.25,.15,[332,355,370,382,401,414,435,448,465])],
  [(1.45,.30,[133,141,149,158,167,176,188,195,201]),
   (7.45,.60,[280,293,305,317,327,338,348,359,369,378,387,395,403,411]),
-  (34.85,.4,[386,379,374,368,363,357,351])]
-
+  (34.85,.4,[386,379,374,368,363,357,351])],
+ [(154.30,0.30,[158,172,185,204,226,248,268,278]),
+  (145.60,0.25,[207,232,260,290,320,342])],
+ [(37.40,0.40,[538,554,572,588,604,618,632,646,660,672,683]),
+  (46.20,0.40,[557,540,524,508,494,480,468])],
+ [(53.60,0.35,[182,205,232,262,294,326,358,388,415,430]),
+  (79.40,0.40,[296,293,290,287,282,275,267,256])]
 ]
 rate=44100
 parts=[]
@@ -188,6 +233,9 @@ def layer(t,d,trace,mult):
         freq=np.fft.rfftfreq(len(y),1/rate)/(anchor*redline[i])
         sidebands=np.exp(-.5*((freq-.79)/.065)**2)+np.exp(-.5*((freq-1.29)/.103)**2)
         y=np.fft.irfft(np.fft.rfft(y)*(1-.64*sidebands),n=len(y))
+    if i==6:
+        # Smooth broad spectral envelopes on the SVJ V12 high-RPM loops.
+        pass
     if i>=4 or (i==3 and t>=34) or (i==1 and t>=7) or (i==2 and t>=16) or (i==0 and t>=39):
         # Avoid replaying a short brightness sweep on every lap. Smooth
         # broad spectral envelopes offline while preserving recorded phase.
@@ -217,9 +265,17 @@ def layer(t,d,trace,mult):
     pad=1800
     start,_=append(np.r_[loop[-pad:],loop,loop[:pad]])
     return [anchor,start+pad/rate,len(loop)/rate,*joins(loop),anchor]
-assert len(sys.argv)==14
+assert len(sys.argv)==18
+packs_dir=Path('packs')
+packs_dir.mkdir(exist_ok=True)
 cars=[]
-for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
+src_paths=sys.argv[1:7]+sys.argv[14:18]
+# Map car index -> source argv index (1-based) for startup/rev helpers:
+# 0:gts(1), 1:turbo(2), 2:r32(3), 3:gt500(4), 4:lfa(5), 5:ff(6), 6:svj(14), 7:m5(16), 8:gt3rs(17)
+car_argv=[1,2,3,4,5,6,14,16,17]
+for i,(preview,windows) in enumerate(zip(previews,takes)):
+    parts=[]
+    path=sys.argv[car_argv[i]]
     x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',path,'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
     if i==4:
         launch=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[7],'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f')
@@ -228,14 +284,14 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
     raw[:960]*=np.linspace(0,1,960)
     raw[-4800:]*=np.linspace(1,0,4800)
     start,duration=append(raw)
-    car=dict(preview=[start,duration],layers=[layer(*w) for w in windows])
+    car=dict(slug=slugs[i],file=f'packs/{slugs[i]}.mp3',preview=[start,duration],layers=[layer(*w) for w in windows])
     car['lanes']=lanes[i]
     car['runs']=[]
     for t,step,hz in runs[i]:
         # One continuous cut with fixed gain. No pitch flattening or
         # looping here. The worklet follows the pitch trace in real time.
         sweep=clip(t,step*(len(hz)-1))
-        if i==4:
+        if i in (2,4):
             # Reduce the Goodwood pass-by level change before the loop handoff.
             envelope=np.sqrt(np.maximum(1e-9,uniform_filter1d(sweep**2,3000)))
             sweep*=np.clip((np.mean(envelope)/envelope)**.84,.45,2.2)
@@ -261,17 +317,24 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         car['rev']=[start+offset,length]
     if i==5:
         car['rev']=append(normalize(clip(53.78,1.15)))
-    cars.append(car)
+    if i==6:
+        sv_raw=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-ss','19.75','-t','1.25','-i',sys.argv[15],'-ac','1','-ar',str(rate),'-af','highpass=f=28','-f','f32le','-']),'<f').astype(float)
+        sv_raw-=sv_raw.mean()
+        car['rev']=append(normalize(sv_raw))
+    if i==7:
+        car['rev']=append(normalize(clip(10.30,1.85)))
+    if i==8:
+        car['rev']=append(normalize(clip(97.95,1.25)))
     def excerpts(windows,fade=.024):
-        parts=[]
+        res=[]
         for t,d in windows:
             y=normalize(clip(t,d))
             # Preserve the original pulse sequence and relative amplitudes.
             n=round(fade*rate)
             y[:n]*=np.sin(np.linspace(0,np.pi/2,n))**2
             y[-3*n:]*=np.cos(np.linspace(0,np.pi/2,3*n))**2
-            parts.append(append(y))
-        return parts
+            res.append(append(y))
+        return res
     car['up']=excerpts(upshifts[i])
     car['down']=excerpts(downshifts[i])
     # Extract the rough, non-tonal part of each car's actual release.
@@ -282,7 +345,10 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         [(17.79,.32),(18.57,.41),(19.00,.36)],
         [(20.19,.61),(22.77,.68),(27.33,.64)],
         [(22.47,.35),(24.46,.38),(10.07,.38)],
-        [(16.62,.35),(19.75,.33),(26.96,.36)]
+        [(16.62,.35),(19.75,.33),(26.96,.36)],
+        [(138.60,.45),(148.55,.45),(159.40,.45)],
+        [(45.80,.55),(49.90,.45),(56.20,.50)],
+        [(79.20,.50),(98.50,.45),(104.25,.45)]
     ][i]
     def texture(t,d):
         y=clip(t,d).astype(float)
@@ -299,21 +365,87 @@ for i,(preview,windows,path) in enumerate(zip(previews,takes,sys.argv[1:])):
         return append(y*min(.78/np.max(abs(y)),.145/np.std(y)))
     car['hits']=[texture(t,d) for t,d in releases]
     car['pull']=[texture(t+.045,.098) for t,d in releases]
-# Preserve the uneven timing of the GTS release clusters. These are from
-# free revs, not a recording of a gearbox. Remove the sustained low drone.
+    # Build startup inside each car's own pack before encoding.
+    def ignition_car(source, t, d, flare):
+        raw_s=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(d),
+            '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af','highpass=f=36','-f','f32le','-'])
+        y=np.frombuffer(raw_s,'<f').astype(float)
+        assert abs(len(y)/rate-d)<.01 and np.std(y)>.001
+        y*=min(.91/np.max(abs(y)),.20/np.std(y))
+        if source in (2,3):
+            y*=np.interp(np.arange(len(y))/rate,[0,flare-.27,flare-.08],[.37,.56,1])
+        y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
+        return [*append(y),flare]
+    def continuous_car(source, t, duration, flare, settle, anchor, filters):
+        raw_s=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(duration),
+            '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af',filters,'-f','f32le','-'])
+        y=np.frombuffer(raw_s,'<f').astype(float)
+        assert abs(len(y)/rate-duration)<.01
+        if source==12:
+            end=round(2.36*rate)
+            n=round(.18*rate)
+            a=y[end-n:end]
+            b=y[round(13.1*rate):]
+            search=b[:n+round(.42*rate)]
+            energy=np.r_[0,np.cumsum(search**2)]
+            rho=correlate(search,a,mode='valid',method='fft')/np.sqrt(
+                (energy[n:]-energy[:-n])*np.dot(a,a)+1e-12)
+            j=int(rho.argmax())
+            w=np.sin(np.linspace(0,np.pi/2,n))**2
+            mix=(a*(1-w)+b[j:j+n]*w)/np.sqrt(1-2*(1-rho[j])*w*(1-w))
+            y=np.r_[y[:end-n],mix,b[j+n:]][:round(4.55*rate)]
+            tail=y[end-n:]
+            freq,_,spec=stft(tail,fs=rate,nperseg=2048,noverlap=1792)
+            rms=np.sqrt(uniform_filter1d(abs(spec)**2,11,axis=1)+1e-12)
+            cap=1.48*np.median(rms,axis=1,keepdims=True)
+            amount=np.clip((freq[:,None]-280)/380,0,1)
+            spec*=1-amount*np.clip(1-cap/rms,0,.88)
+            clean=istft(spec,fs=rate,nperseg=2048,noverlap=1792)[1][:len(tail)]
+            tail[:n]+=w*(clean[:n]-tail[:n])
+            tail[n:]=clean[n:]
+        k=round(settle*rate)
+        y*=.20/np.std(y[k:])
+        env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,rate//4)))
+        y/=np.maximum(1,env/.29)**.78
+        y=normalize(y)
+        y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
+        st,ln=append(y)
+        loop=y[k:]
+        car['layers'][0]=[anchor,st+settle,ln-settle,*joins(loop),anchor]
+        car['continuousIdle']=True
+        return [st,settle+.24,flare]
+    if i==0:
+        car['startup']=continuous_car(12,6.55,16.85,.96,2.48,830/7500,'highpass=f=38,equalizer=f=76:t=q:w=1.2:g=-4,treble=g=4:f=900')
+    elif i==1:
+        car['startup']=ignition_car(2,.86,2.35,.82)
+    elif i==2:
+        car['startup']=ignition_car(3,2.22,2.15,.71)
+    elif i==3:
+        car['startup']=ignition_car(4,6.02,2.47,.92)
+    elif i==4:
+        car['startup']=continuous_car(13,238.78,6.8,.58,2.42,900/9000,'highpass=f=42,equalizer=f=270:t=q:w=2:g=-3')
+    elif i==5:
+        car['startup']=ignition_car(10,.64,1.51,.18)
+    elif i==6:
+        car['startup']=continuous_car(15,2.68,7.80,.42,2.30,850/8500,'highpass=f=36')
+    elif i==7:
+        car['startup']=ignition_car(13,238.78,2.42,.58)
+    elif i==8:
+        car['startup']=ignition_car(12,6.55,2.48,.96)
+    out_mp3=packs_dir/f'{slugs[i]}.mp3'
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(out_mp3)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
+    cars.append(car)
+# Shared clips (shiftPops, raceCuts, customStart) -> packs/shared.mp3
+parts=[]
 x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[8],
     '-ac','1','-ar',str(rate),'-af','highpass=f=88,lowpass=f=6800','-f','f32le','-']),'<f')
-for car in cars:
-    car['shiftPops']=[]
+shift_pops=[]
 for t,d in [(17.405,.47),(19.74,.46),(22.34,.43),(24.785,.405),(26.95,.47)]:
     y=clip(t,d)
     y[:441]*=np.linspace(0,1,441)
     y[-3500:]*=np.cos(np.linspace(0,np.pi/2,3500))**2
-    # Keep natural decays and use a common peak ceiling for each excerpt.
-    pos=append(y*(.9/np.max(abs(y))))
-    for car in cars:car['shiftPops'].append(pos)
-# Race ignition-cut accents. Keep the actual first pressure pulse and
-# its decay from the Turbo S valve-open releases. No generated impacts.
+    shift_pops.append(append(y*(.9/np.max(abs(y)))))
+for car in cars:car['shiftPops']=shift_pops
 x=np.frombuffer(subprocess.check_output(['ffmpeg','-loglevel','error','-i',sys.argv[9],
     '-ac','1','-ar',str(rate),'-af','highpass=f=65,lowpass=f=9600','-f','f32le','-']),'<f')
 flashes=[]
@@ -323,77 +455,15 @@ for t,d in [(21.269,.132),(22.719,.144),(24.34,.135),(26.26,.151),(28.409,.126)]
     y[-2500:]*=np.cos(np.linspace(0,np.pi/2,2500))**2
     flashes.append(append(y*(.94/np.max(abs(y)))))
 for car in cars:car['raceCuts']=flashes
-# One-shot ignition at source speed. Append after the existing bank so
-# these clips do not shift any of the driving or gear change offsets.
-def ignition(source, t, d, flare):
-    raw=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(d),
+def ignition_shared(source, t, d, flare):
+    raw_s=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(d),
         '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af','highpass=f=36','-f','f32le','-'])
-    y=np.frombuffer(raw,'<f').astype(float)
+    y=np.frombuffer(raw_s,'<f').astype(float)
     assert abs(len(y)/rate-d)<.01 and np.std(y)>.001
     y*=min(.91/np.max(abs(y)),.20/np.std(y))
-    # Reduce ambient hiss and starter clatter ahead of the ignition peak.
-    if source in (2,3):
-        y*=np.interp(np.arange(len(y))/rate,[0,flare-.27,flare-.08],[.37,.56,1])
     y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
     return [*append(y),flare]
 
-gallardo=ignition(11,2.91,1.72,.25)
-# Store the starter and the idle in one continuous region of decoded PCM.
-# The two views overlap for 240 ms, including at non-44.1 kHz output rates.
-def continuous(car, source, t, duration, flare, settle, anchor, filters):
-    raw=subprocess.check_output(['ffmpeg','-loglevel','error','-ss',str(t),'-t',str(duration),
-        '-i',sys.argv[source],'-ac','1','-ar',str(rate),'-af',filters,'-f','f32le','-'])
-    y=np.frombuffer(raw,'<f').astype(float)
-    assert abs(len(y)/rate-duration)<.01
-    if source==12:
-        # Skip the cabin clunk and warning chime. Match a stable later
-        # stretch of this same cold idle to the end of the initial flare.
-        end=round(2.36*rate)
-        n=round(.18*rate)
-        a=y[end-n:end]
-        b=y[round(13.1*rate):]
-        search=b[:n+round(.42*rate)]
-        energy=np.r_[0,np.cumsum(search**2)]
-        rho=correlate(search,a,mode='valid',method='fft')/np.sqrt(
-            (energy[n:]-energy[:-n])*np.dot(a,a)+1e-12)
-        j=int(rho.argmax())
-        w=np.sin(np.linspace(0,np.pi/2,n))**2
-        mix=(a*(1-w)+b[j:j+n]*w)/np.sqrt(1-2*(1-rho[j])*w*(1-w))
-        y=np.r_[y[:end-n],mix,b[j+n:]][:round(4.55*rate)]
-        # Subdue intermittent high-frequency cabin rustle so it does not
-        # recur on each pass. Leave the firing order and starter intact.
-        tail=y[end-n:]
-        freq,_,spec=stft(tail,fs=rate,nperseg=2048,noverlap=1792)
-        rms=np.sqrt(uniform_filter1d(abs(spec)**2,11,axis=1)+1e-12)
-        cap=1.48*np.median(rms,axis=1,keepdims=True)
-        amount=np.clip((freq[:,None]-280)/380,0,1)
-        spec*=1-amount*np.clip(1-cap/rms,0,.88)
-        clean=istft(spec,fs=rate,nperseg=2048,noverlap=1792)[1][:len(tail)]
-        tail[:n]+=w*(clean[:n]-tail[:n])
-        tail[n:]=clean[n:]
-    k=round(settle*rate)
-    y*=.20/np.std(y[k:])
-    # Tame the loudest part of the catch without normalizing every pulse.
-    env=np.sqrt(np.maximum(1e-9,uniform_filter1d(y*y,rate//4)))
-    y/=np.maximum(1,env/.29)**.78
-    y=normalize(y)
-    y[:441]*=np.sin(np.linspace(0,np.pi/2,441))**2
-    start,length=append(y)
-    loop=y[k:]
-    car['layers'][0]=[anchor,start+settle,length-settle,*joins(loop),anchor]
-    car['continuousIdle']=True
-    return [start,settle+.24,flare]
-
-gts=continuous(cars[0],12,6.55,16.85,.96,2.48,830/7500,
-    'highpass=f=38,equalizer=f=76:t=q:w=1.2:g=-4,treble=g=4:f=900')
-lfa=continuous(cars[4],13,238.78,6.8,.58,2.42,900/9000,
-    'highpass=f=42,equalizer=f=270:t=q:w=2:g=-3')
-starts=[gts,ignition(2,.86,2.35,.82),ignition(3,2.22,2.15,.71),
-        ignition(4,6.02,2.47,.92),lfa,ignition(10,.64,1.51,.18)]
-for car,start in zip(cars,starts,strict=True):
-    car['startup']=start
-with tempfile.TemporaryDirectory() as tmp:
-    audio=Path(tmp)/'sounds.mp3'
-    subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(audio)],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
-    encoded=base64.b64encode(audio.read_bytes()).decode()
-Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY and BY-SA 3.0 recording credits.\nconst audioBank='+json.dumps(dict(cars=cars,customStart=gallardo,mp3=encoded))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
+gallardo=ignition_shared(11,2.91,1.72,.25)
+subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ac','1','-ar',str(rate),'-i','-','-b:a','160k',str(packs_dir/'shared.mp3')],input=np.concatenate(parts).astype('<f').tobytes(),check=True)
+Path('sounds.js').write_text('// Edited audio excerpts. See SOUND.md for CC BY and BY-SA 3.0 recording credits.\nconst audioBank='+json.dumps(dict(shared=dict(file='packs/shared.mp3',shiftPops=shift_pops,raceCuts=flashes,customStart=gallardo),cars=cars,customStart=gallardo))+'\nif(typeof module!=="undefined")module.exports=audioBank\n')
