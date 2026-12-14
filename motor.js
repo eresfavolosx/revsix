@@ -1,5 +1,5 @@
 // Recorded samples only. The main thread decodes the bank once at the output rate.
-const smoothstep=(a,b,x)=>{
+const motorSmoothstep=(a,b,x)=>{
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)))
   return t*t*(3-2*t)
 }
@@ -351,8 +351,8 @@ class EngineSynth {
         else this.heat=Math.max(0,this.heat-dt*.32)
       }
       this.cabin+=(+cabin-this.cabin)*dt*37
-      const power=smoothstep(.22,.82,throttle)
-      const coast=smoothstep(.16,.02,throttle)*smoothstep(.14,.28,f)
+      const power=motorSmoothstep(.22,.82,throttle)
+      const coast=motorSmoothstep(.16,.02,throttle)*motorSmoothstep(.14,.28,f)
       const lanes=this.lanes[model]
       // Read the exact same PCM through both paths while the idle gain
       // settles. Let the normal pitch tracking take over after the overlap.
@@ -453,7 +453,7 @@ class EngineSynth {
       let flutter=1
       if(coast>.35&&f>.32){
         this.flutterPhase=(this.flutterPhase+dt*(18+16*f))%1
-        flutter=1-.045*coast*smoothstep(.32,.55,f)*(.5-.5*Math.cos(2*Math.PI*this.flutterPhase))
+        flutter=1-.045*coast*motorSmoothstep(.32,.55,f)*(.5-.5*Math.cos(2*Math.PI*this.flutterPhase))
       }
       // A brief torque interruption follows the shift, independently of
       // the accent gain. Never let the level of a pop drive the engine.
@@ -533,7 +533,7 @@ class EngineSynth {
       let hum=0
       if(f>.18&&!this.drive[7]){
         this.whinePhase=(this.whinePhase+dt*(160+620*f+(this.drive[8]||0)*45))%1
-        hum=Math.sin(2*Math.PI*this.whinePhase)*this.cabin*.006*smoothstep(.18,.45,f)*(.35+.65*throttle)
+        hum=Math.sin(2*Math.PI*this.whinePhase)*this.cabin*.006*motorSmoothstep(.18,.45,f)*(.35+.65*throttle)
       }
       // Damped, asymmetric early reflections. Keep direct sound centred
       // and use short decorrelated taps rather than one wide delayed copy.

@@ -919,3 +919,21 @@ test('TrackSession computes GPS altitude grade and Drive scales load on uphill v
   const uphill=measureLoad(.08),flat=measureLoad(0),downhill=measureLoad(-.06)
   assert.ok(uphill>flat && flat>=downhill,`uphill load (${uphill}) should exceed flat (${flat}) and downhill (${downhill})`)
 })
+
+test('browser classic scripts share global scope without lexical collisions and standalone inlines all assets',()=>{
+  const fs=require('node:fs')
+  const path=require('node:path')
+  const vm=require('node:vm')
+  const {execFileSync}=require('node:child_process')
+  const ctx=vm.createContext({Math,Date,Number,String,Array,Object,Map,Set,Float32Array,Uint8Array,DataView,Blob,URL,Error,isNaN,isFinite,console})
+  for(const name of ['sounds.js','motor.js','drive.js','custom.js','telemetry.js']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,name),'utf8'),ctx,{filename:name})
+  }
+  const expected=['audioBank','EngineSynth','Drive','profiles','SpeedSensor','buildVoice','validateVoiceParams','TrackSession','MotionMeter','TelemetryHub']
+  const found=vm.runInContext(`({${expected.map(k=>`${k}: typeof ${k}`).join(',')}})`,ctx)
+  for(const k of expected)assert.notEqual(found[k],'undefined',`${k} must be globally defined in classic script scope`)
+
+  execFileSync('python3',['standalone.py'],{cwd:__dirname})
+  const standaloneHtml=fs.readFileSync(path.join(__dirname,'Tesla-Gas.html'),'utf8')
+  assert.equal(/\?v=\d+/.test(standaloneHtml),false,'standalone Tesla-Gas.html must not contain un-inlined ?v= references')
+})

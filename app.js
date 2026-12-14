@@ -12,7 +12,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=21'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=22'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0

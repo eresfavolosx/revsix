@@ -1,6 +1,6 @@
 // Ratios and shift thresholds are tuned for audible changes at everyday speeds.
-const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
-const smoothstep=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)}
+const driveClamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+const driveSmoothstep=(e0,e1,x)=>{const t=driveClamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t)}
 const profiles = [
   {make:'Porsche',name:'911 Carrera GTS',spec:'3.0 L · Fi Exhaust',limit:7500,idle:830,gears:[62,103,148,187,222,258,290,310],response:1.05,shiftBias:.02,lope:8},
   {make:'Porsche',name:'911 Turbo S', spec:'3.8 L · Fi Exhaust', limit:7200, idle:810, gears:[59,98,144,182,224,269,300,330],response:.95,shiftBias:-.02,lope:8},
@@ -53,7 +53,7 @@ class Drive {
   }
   step(dt,gas,brake,rev,gps=null,measuredAccel=null,opts={}) {
     const car=profiles[this.model], before=this.speed
-    const gasLevel=typeof gas==='number'?clamp(gas,0,1):(gas?1:0)
+    const gasLevel=typeof gas==='number'?driveClamp(gas,0,1):(gas?1:0)
     const {latG=0,turnRate=0,grade=0,jerk=0,pedal=null,gearHint=null}=opts||{}
     this.age+=dt
     this.lock-=dt
@@ -63,15 +63,15 @@ class Drive {
     if(gps===null){
       this.gpsHoldTime=0
       this.lastGps=null
-      this.speed=clamp(before+change*dt,0,car.gears.at(-1))
+      this.speed=driveClamp(before+change*dt,0,car.gears.at(-1))
     }else{
       if(gps!==this.lastGps){this.gpsHoldTime=0;this.lastGps=gps}
       else this.gpsHoldTime+=dt
       const extrap=measuredAccel!==null&&this.gpsHoldTime<.85&&gps>0
-        ? clamp(gps+clamp(measuredAccel,-20,20)*Math.min(this.gpsHoldTime,.35),0,car.gears.at(-1))
+        ? driveClamp(gps+driveClamp(measuredAccel,-20,20)*Math.min(this.gpsHoldTime,.35),0,car.gears.at(-1))
         : gps
       const speedRate=extrap<before?10:7
-      this.speed=clamp(before+(extrap-before)*(1-Math.exp(-dt*speedRate)),0,car.gears.at(-1))
+      this.speed=driveClamp(before+(extrap-before)*(1-Math.exp(-dt*speedRate)),0,car.gears.at(-1))
     }
     if(this.speed<.35 && gasLevel<=0 && !gps) this.speed=0
     if(this.manual && gps===null && gasLevel>0) this.speed=Math.min(this.speed,car.gears[this.gear])
@@ -81,17 +81,17 @@ class Drive {
     const confidence=gps===null?1:Math.min(1,Math.abs(gps-before)/4)
     const fallbackAccel=gps===null?(speed-before)/dt:(gps-before)*3.6*confidence*confidence
     const accel=measuredAccel??fallbackAccel
-    const gradeLoad=speed>2?clamp(grade*2.5,-.18,.28):0
+    const gradeLoad=speed>2?driveClamp(grade*2.5,-.18,.28):0
     let power
     if(pedal!==null&&Number.isFinite(pedal)){
-      power=clamp(pedal,0,1)
+      power=driveClamp(pedal,0,1)
     }else if(gps===null){
       power=gasLevel
     }else{
       // Smooth speed floor that drops out on coast/decel so lift-off pops never mask.
-      const cruiseFloor=accel>-.5?.14*smoothstep(1.5,10,speed):0
-      const accelPower=accel>0?Math.pow(clamp(accel/14,0,1),1.08):0
-      power=clamp(accelPower+cruiseFloor+gradeLoad,0,1)
+      const cruiseFloor=accel>-.5?.14*driveSmoothstep(1.5,10,speed):0
+      const accelPower=accel>0?Math.pow(driveClamp(accel/14,0,1),1.08):0
+      power=driveClamp(accelPower+cruiseFloor+gradeLoad,0,1)
       if(jerk<-1.5)power=Math.min(power,.08)
     }
     const blip=rev && speed<1 && gasLevel<=0 && !brake
@@ -124,7 +124,7 @@ class Drive {
       const fraction=speed/car.gears[old]
       const lower=old>0?speed/car.gears[old-1]:Infinity
       const cruise=this.steady>.9&&this.intent<.32
-      const up=cruise?.385:clamp(.445+(car.shiftBias??0)+.435*this.intent,.36,.92)
+      const up=cruise?.385:driveClamp(.445+(car.shiftBias??0)+.435*this.intent,.36,.92)
       const down=slowing?(brake||accel<-12?.63:.51):(grade>.04?.36:.29)
       if(speed<1||(gearHint==='P'||gearHint==='N')&&speed<3)this.gear=0
       else if(this.lock<=0||fraction>.98){
