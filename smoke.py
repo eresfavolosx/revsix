@@ -24,9 +24,9 @@ with sync_playwright() as pw:
           navigator.geolocation.getCurrentPosition=ok=>{window.retryGPS=ok};
           navigator.geolocation.clearWatch=id=>{window.cleared=(id===8)};""")
         page.goto(url)
-        assert page.title().startswith('Tesla Gas')
-        assert page.locator('.brand').text_content().strip() == 'Tesla Gas'
-        assert page.locator('#guide h2').text_content() == 'Tesla Gas'
+        assert page.title().startswith('Gasify')
+        assert page.locator('.brand').text_content().strip() == 'Gasify'
+        assert page.locator('#guide h2').text_content() == 'Gasify'
         page.wait_for_timeout(180)
         page.screenshot(path=f'/tmp/otd{width}.png',full_page=True)
         print(width,page.evaluate('[document.body.scrollWidth,document.body.scrollHeight]'))

@@ -109,7 +109,7 @@ class Drive {
       this.armed=false
     }
     this.coasting=speed>2&&demand<.16&&!blip
-    const loadRate=(demand<this.load?28:14)*(car.response??1)
+    const loadRate=demand<this.load?18:11*(car.response??1)
     this.load+=(demand-this.load)*(1-Math.exp(-dt*loadRate))
     this.shiftDip=Math.max(0,this.shiftDip-dt)
     // Remember acceleration between GPS fixes. Give braking its own
@@ -159,16 +159,16 @@ class Drive {
     const matched=speed/car.gears[this.gear]*car.limit
     const matchElapsed=this.matchDuration-this.match
     const blipRPM=this.match>0?this.matchPeak*(matchElapsed<.06?matchElapsed/.06:Math.exp(-(matchElapsed-.06)/.09)):0
-    const complianceTorque=(power-(speed>2?.15:0))*(.45+.55*power)
+    const complianceTorque=(power-(speed>2?.15:0))*(.35+.45*power)
     const rebound=this.compliance(dt,complianceTorque,direction)
     const flareAmp=this.coldStart?1150:480
     const flareWidth=this.coldStart?.2:.14
     const flare=flareAmp*Math.exp(-(((this.age-(this.flareTime??.29))/flareWidth)**2))
     const lopeAmp=car.lope??9
     const idleLope=lopeAmp*(.55*Math.sin(7.3*this.age)+.3*Math.sin(11.9*this.age+1.1)+.15*Math.sin(19.7*this.age+2.4))
-    const launchSlip=Math.pow(power,1.35)*Math.max(0,1450-speed*48)
+    const launchSlip=Math.pow(power,1.45)*Math.max(0,1150-speed*38)
     const target=blip?car.limit*.985:Math.max(car.idle+flare+idleLope,matched+blipRPM+launchSlip)
-    const rpmRate=blip?3.8:this.engage>0?(this.model<2?35:23):this.lock>.05?18:13
+    const rpmRate=blip?3.8:this.engage>0?(this.model<2?35:23):this.lock>.05?18:target<this.rpm?10:8.5
     this.rpm+=(Math.min(car.limit,target+rebound)-this.rpm)*(1-Math.exp(-dt*rpmRate))
     this.rpm=Math.min(car.limit,this.rpm)
     const effectiveLoad=this.shiftDip>0?this.load*.68:this.load

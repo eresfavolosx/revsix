@@ -937,3 +937,52 @@ test('browser classic scripts share global scope without lexical collisions and 
   const standaloneHtml=fs.readFileSync(path.join(__dirname,'Tesla-Gas.html'),'utf8')
   assert.equal(/\?v=\d+/.test(standaloneHtml),false,'standalone Tesla-Gas.html must not contain un-inlined ?v= references')
 })
+
+test('idle and coast to 100% accelerate transitions are smooth without spikes, holes, or clipping across all cars',()=>{
+  const rate=48000,win=Math.round(rate*.08),hop=Math.round(rate*.04),dt=1/60,block=Math.round(rate*dt)
+  const measure=(car,setupDrive,steps)=>{
+    const m=new EngineSynth(rate),d=new Drive(car)
+    m.set({pcm,cars:bank.cars,limits:profiles.map(p=>p.limit)})
+    d.setColdStart(false)
+    setupDrive(d,m)
+    const samples=[],l=new Float32Array(block),r=new Float32Array(block)
+    for(const gas of steps){
+      const frame=d.step(dt,gas,false,false)
+      frame[10]=false;frame[11]=.5;frame[12]=false;frame[13]=d.heat;frame[14]=d.liftRate
+      m.set(frame)
+      m.fill(l,r)
+      for(let i=0;i<block;i++)samples.push(l[i])
+    }
+    let peak=0
+    const dbs=[]
+    for(let off=0;off+win<=samples.length;off+=hop){
+      let sum=0
+      for(let i=0;i<win;i++){
+        const s=samples[off+i]
+        peak=Math.max(peak,Math.abs(s))
+        sum+=s*s
+      }
+      dbs.push(10*Math.log10(sum/win+1e-12))
+    }
+    assert.ok(peak<=1,'car '+car+' clipped: peak='+peak)
+    let maxStep=0
+    for(let i=2;i<dbs.length;i++)maxStep=Math.max(maxStep,Math.abs(dbs[i]-dbs[i-1]))
+    assert.ok(maxStep<=3.0,'car '+car+' had abrupt '+maxStep.toFixed(2)+' dB transition step')
+    const tail=dbs.slice(-4).reduce((a,b)=>a+b,0)/4
+    const head=dbs.slice(1,4).reduce((a,b)=>a+b,0)/3
+    assert.ok(tail>head,'car '+car+' should gain energy into 100% accel (head='+head.toFixed(2)+', tail='+tail.toFixed(2)+')')
+  }
+
+  for(let car=0;car<profiles.length;car++){
+    // 1. Idle -> 100% Accelerate
+    measure(car,(d,m)=>{
+      for(let i=0;i<30;i++){const f=d.step(dt,0,false,false);f[10]=false;f[11]=.5;f[12]=false;m.set(f);m.fill(new Float32Array(block),new Float32Array(block))}
+    },Array.from({length:120},(_,i)=>i<6?0:1))
+
+    // 2. High-RPM Coast -> 100% Accelerate
+    measure(car,(d,m)=>{
+      for(let i=0;i<150;i++){const f=d.step(dt,1,false,false);f[10]=false;f[11]=.5;f[12]=false;m.set(f);m.fill(new Float32Array(block),new Float32Array(block))}
+      for(let i=0;i<45;i++){const f=d.step(dt,0,false,false);f[10]=false;f[11]=.5;f[12]=false;m.set(f);m.fill(new Float32Array(block),new Float32Array(block))}
+    },Array.from({length:108},(_,i)=>i<6?0:1))
+  }
+})

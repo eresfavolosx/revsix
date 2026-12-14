@@ -1,10 +1,10 @@
-# Tesla Gas
+# Gasify
 
-Tesla Gas is an independent engine sound simulator for a foreground browser. It uses Web Audio and works without an account, billing integration, vehicle API or backend. The gauges are for entertainment. The app has no access to the actual drivetrain, brakes or external speaker.
+Gasify is an independent EV engine sound simulator for a foreground browser (Tesla, Rivian, Hyundai Ioniq, Polestar, and phones over Bluetooth). It uses Web Audio and works without an account, billing integration, vehicle API or backend. The gauges are for entertainment. The app has no access to the actual drivetrain, brakes or external speaker.
 
 ## Try it
 
-[Open Tesla Gas](https://teslagas.novu.works/?audio=21) · [Firebase URL](https://open-tesla-drive.web.app/?audio=21)
+[Open Gasify](https://teslagas.novu.works/?audio=21) · [Firebase URL](https://open-tesla-drive.web.app/?audio=21)
 
 **Exhaust** starts with a dry, centred sound. **Cabin** adds interior colour and reflections. The choice persists. Open the information button after starting audio to see the current output. With **Rear** selected, both mixes use the surround pair on supported quad or 5.1 outputs. On stereo, only Cabin uses virtual rear positioning. Select Direct stereo to bypass rear routing. For a physical rear bias on a stereo vehicle browser, adjust Media Player settings while parked. Drag Balance toward the rear seats. This affects other media. See the [Model Y manual](https://www.tesla.com/ownersmanual/modely/en_us/Owners_Manual.pdf#page=180).
 
@@ -70,7 +70,7 @@ Open `../listen/player/Tesla Gas - Listen.html`. Switch among Audio 19, Exhaust 
 
 ## Firebase Hosting
 
-The Firebase display name is Tesla Gas. The existing project ID remains `open-tesla-drive`. To publish the static site to this existing project from an authenticated checkout, run the following commands. No project creation or billing upgrade is required.
+The Firebase display name is Gasify. The existing project ID remains `open-tesla-drive`. To publish the static site to this existing project from an authenticated checkout, run the following commands. No project creation or billing upgrade is required.
 
 ```sh
 node --test engine.test.cjs
@@ -83,7 +83,7 @@ No build step or Firebase SDK is required. The following creates an isolated new
 
 ```sh
 npx --yes firebase-tools@15.39.0 login
-bash deploy-new.sh tesla-gas-yourname
+bash deploy-new.sh gasify-yourname
 ```
 
 To update the same dedicated project use `npx --yes firebase-tools@15.39.0 deploy --only hosting --project YOUR_PROJECT_ID`. Do not commit credentials or Firebase CLI login state.

@@ -12,7 +12,7 @@ const order=profiles.map((_,i)=>i)
 let index=get('exhaustCar')!==null&&!!profiles[Number(get('exhaustCar'))]?Number(get('exhaustCar')):0
 let mph=get('unit')!=='km', road=false, running=false, starting=false
 let drive=new Drive(index), sensor=new SpeedSensor(), watch=null, state='', wake, gpsError=''
-let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=22'
+let ctx,node,master,previous=0,frame,restore=35,workletURL='motor.js?v=23'
 const customIndex=profiles.length
 let voice,customBuffer
 let decoded,preview,previewGain,requestId=0
@@ -212,7 +212,7 @@ function updateMediaMetadata(){
     const car=profiles[index]
     navigator.mediaSession.metadata=new MediaMetadata({
       title:car.make+' '+car.name,
-      artist:'Tesla Gas',
+      artist:'Gasify',
       album:car.spec
     })
   }catch{}
@@ -470,7 +470,7 @@ for(const id of pedals){
       gasDragPointer=e.pointerId
       gasStartY=e.clientY
       gasDragging=false
-      gasLevel=.38
+      gasLevel=.25
     }
     input()
   }
@@ -715,7 +715,7 @@ function loop(now,ignite=false){
 
   // Smooth progressive ramp on sustained Gas hold (unless user is dragging)
   if(!road&&active('gas')&&!gasDragging&&gasLevel<1){
-    gasLevel=Math.min(1,gasLevel+dt*2.2)
+    gasLevel=Math.min(1,gasLevel+dt*4.5)
     paintGasMeter()
   }
   const brake=!road&&active('brake')
